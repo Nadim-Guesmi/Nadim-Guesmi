@@ -26,3 +26,25 @@ describe('prescription', () => {
     expect(() => parseQr('xx:1:a:b:c')).toThrow();
   });
 });
+
+import { prescriptionToken, verifyPrescriptionToken, newViewKey, sealPrescriptionView, openPrescriptionView, CryptoError } from '../src/index';
+describe('prescription token and pharmacist view', () => {
+  it('token carries no drug names but its signature commits to the lines', () => {
+    const d = generateIdentity();
+    const s = signPrescription(rx, d);
+    const t = prescriptionToken(rx);
+    expect(JSON.stringify(t)).not.toMatch(/Bisoprolol/);
+    expect(verifyPrescriptionToken(t, s.sig, d.signPublic)).toBe(true);
+    expect(verifyPrescriptionToken({ ...t, validUntil: '2030-01-01T00:00:00Z' }, s.sig, d.signPublic)).toBe(false);
+    expect(prescriptionToken({ ...rx, lines: [{ ...rx.lines[0], strength: '10 mg' }] }).contentHash).not.toBe(t.contentHash);
+  });
+  it('view round-trips under the QR key and is bound to the rxId', () => {
+    const d = generateIdentity();
+    const s = signPrescription(rx, d);
+    const k = newViewKey();
+    const v = sealPrescriptionView(s, k);
+    expect(openPrescriptionView(v, k, 'rx_1')).toEqual(s);
+    expect(() => openPrescriptionView(v, k, 'rx_2')).toThrow(CryptoError);
+    expect(() => openPrescriptionView(v, newViewKey(), 'rx_1')).toThrow(CryptoError);
+  });
+});
