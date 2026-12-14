@@ -1,38 +1,40 @@
 'use client';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 
-export type Lang = 'en' | 'fr';
-export type Copy = { en: string; fr: string };
+/** E-Doctour speaks Arabic (default, right-to-left) and French. Arabic copy is written first, never translated last. */
+import { LANG_COOKIE, dirOf, type Copy, type Lang } from './lang';
+export { LANG_COOKIE, dirOf, type Copy, type Lang };
+
 type Ctx = { lang: Lang; setLang: (l: Lang) => void };
-const LangCtx = createContext<Ctx>({ lang: 'en', setLang: () => {} });
+const LangCtx = createContext<Ctx>({ lang: 'ar', setLang: () => {} });
 
-export function LangProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Lang>('en');
-  useEffect(() => {
-    const saved = localStorage.getItem('edoctour.lang');
-    if (saved === 'fr' || saved === 'en') setLangState(saved);
-  }, []);
-  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
-  const setLang = (l: Lang) => { localStorage.setItem('edoctour.lang', l); setLangState(l); };
+export function LangProvider({ initial, children }: { initial: Lang; children: ReactNode }) {
+  const [lang, setLangState] = useState<Lang>(initial);
+  const setLang = (l: Lang) => {
+    document.cookie = `${LANG_COOKIE}=${l}; path=/; max-age=31536000; samesite=lax`;
+    document.documentElement.lang = l;
+    document.documentElement.dir = dirOf(l);
+    setLangState(l);
+  };
   return <LangCtx.Provider value={{ lang, setLang }}>{children}</LangCtx.Provider>;
 }
 
 export const useLang = () => useContext(LangCtx);
-/** `const t = useT(); t({ en: '...', fr: '...' })` keeps each string's languages side by side. */
+/** `const t = useT(); t({ ar: '…', fr: '…' })` keeps both languages of a string side by side. */
 export function useT() {
   const { lang } = useLang();
   return (c: Copy) => c[lang];
 }
 
 export const CATEGORY_NAMES: Record<string, Copy> = {
-  GEN: { en: 'Allergies & conditions', fr: 'Allergies et antécédents' },
-  MED: { en: 'Prescriptions & medicines', fr: 'Ordonnances et traitements' },
-  LAB: { en: 'Lab results', fr: "Résultats d'analyses" },
-  NOTE: { en: 'Consultation notes', fr: 'Notes de consultation' },
-  MH: { en: 'Mental health', fr: 'Santé mentale' },
-  SRH: { en: 'Sexual & reproductive health', fr: 'Santé sexuelle et reproductive' },
-  SENSITIVE: { en: 'Sensitive (private)', fr: 'Sensible (privé)' },
+  GEN: { ar: 'الحساسية والسوابق', fr: 'Allergies et antécédents' },
+  MED: { ar: 'الوصفات والأدوية', fr: 'Ordonnances et traitements' },
+  LAB: { ar: 'نتائج التحاليل', fr: "Résultats d'analyses" },
+  NOTE: { ar: 'ملاحظات الاستشارة', fr: 'Notes de consultation' },
+  MH: { ar: 'الصحة النفسية', fr: 'Santé mentale' },
+  SRH: { ar: 'الصحة الجنسية والإنجابية', fr: 'Santé sexuelle et reproductive' },
+  SENSITIVE: { ar: 'معطيات حسّاسة (خاصة)', fr: 'Données sensibles (privées)' },
 };
 export const PURPOSES: Record<string, Copy> = {
-  treatment: { en: 'treatment', fr: 'soins' }, referral: { en: 'referral', fr: 'orientation' }, second_opinion: { en: 'second opinion', fr: 'second avis' },
+  treatment: { ar: 'العلاج', fr: 'vos soins' }, referral: { ar: 'التوجيه إلى طبيب آخر', fr: 'une orientation' }, second_opinion: { ar: 'رأي ثانٍ', fr: 'un second avis' },
 };

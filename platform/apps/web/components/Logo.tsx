@@ -1,14 +1,26 @@
+'use client';
 import Link from 'next/link';
+import { useLang } from '@/lib/i18n';
 
-/** Brand mark from brand/logo: light mark by default, the on-dark mark when the system is in dark mode. */
-export function Logo({ href = '/' }: { href?: string }) {
+/** The mark: a speech bubble with a keyhole (the conversation holds the key) and the coral "yes" dot. */
+export function Mark({ size = 32, tone = 'brand' }: { size?: number; tone?: 'brand' | 'onDark' }) {
+  const bubble = tone === 'onDark' ? '#D7EEEB' : '#0E5E5A';
+  const hole = tone === 'onDark' ? '#0B3B3A' : '#FBF7F2';
   return (
-    <Link href={href} className="logo" aria-label="E-Doctour home">
-      <picture>
-        <source srcSet="/brand/mark-on-dark.svg" media="(prefers-color-scheme: dark)" />
-        <img src="/brand/mark.svg" alt="" width={32} height={32} />
-      </picture>
-      <span>E-Doctour</span>
+    <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true" focusable="false">
+      <g fill={bubble}><rect x="4" y="6" width="54" height="42" rx="14" /><path d="M14 40 L9 59 L31 46 Z" /></g>
+      <g fill={hole}><circle cx="31" cy="22" r="7" /><path d="M28 25 H34 L36.5 38 H25.5 Z" /></g>
+      <circle cx="54" cy="10" r="7.5" fill="#FF6B57" stroke={hole} strokeWidth="3" />
+    </svg>
+  );
+}
+
+export function Logo({ href = '/', tone = 'onDark' }: { href?: string; tone?: 'brand' | 'onDark' }) {
+  const { lang } = useLang();
+  return (
+    <Link href={href} className="logo" aria-label={lang === 'ar' ? 'إي-دكتور، الصفحة الرئيسية' : 'E-Doctour, accueil'}>
+      <Mark tone={tone} />
+      <span className="logo-word">{lang === 'ar' ? 'إي-دكتور' : 'E-Doctour'}</span>
     </Link>
   );
 }

@@ -67,43 +67,43 @@ export function PrescriptionComposer({ s, me, pid, cks, allergies, onIssued }: P
       setQr(qrText);
       setLines([]); setDosage('');
       onIssued();
-    } catch { setError(t({ en: 'The prescription was not issued. Check that the patient shared prescriptions with you.', fr: 'L’ordonnance n’a pas été émise. Vérifiez que le patient vous a partagé ses ordonnances.' })); }
+    } catch { setError(t({ ar: 'لم تصدر الوصفة. تحقّق من أن المريض شارك معك الوصفات.', fr: 'L’ordonnance n’a pas été émise. Vérifiez que le patient vous a partagé ses ordonnances.' })); }
     finally { setBusy(false); }
   }
 
   return (
     <section className="panel">
-      <h2>{t({ en: 'Prescription', fr: 'Ordonnance' })}</h2>
-      {allergies === null && <p className="notice">{t({ en: 'Allergies are not shared with you, so this prescription cannot be checked against them.', fr: 'Les allergies ne vous sont pas partagées : l’ordonnance ne peut pas être vérifiée.' })}</p>}
-      {lines.length > 0 && <ul className="rows">{lines.map((l, i) => <li key={i}><div>{l.dci} {l.strength}, {l.dosage}, {l.durationDays} {t({ en: 'days', fr: 'jours' })}</div></li>)}</ul>}
+      <h2 className="panel-title">{t({ ar: 'الوصفة الطبية', fr: 'Ordonnance' })}</h2>
+      {allergies === null && <p className="alert alert-warn">{t({ ar: 'الحساسيات غير مشارَكة معك، لذا لا يمكن التحقق من الوصفة مقابلها.', fr: 'Les allergies ne vous sont pas partagées : l’ordonnance ne peut pas être vérifiée.' })}</p>}
+      {lines.length > 0 && <ul className="rx-lines" style={{ marginBottom: '1rem' }}>{lines.map((l, i) => <li key={i}><div dir="auto">{l.dci} {l.strength}, {l.dosage}, {l.durationDays} {t({ ar: 'يومًا', fr: 'jours' })}</div></li>)}</ul>}
       <div style={{ display: 'grid', gap: 'var(--ed-space-3)', gridTemplateColumns: 'repeat(auto-fit, minmax(10rem, 1fr))' }}>
-        <label className="field">{t({ en: 'Medicine (DCI)', fr: 'Médicament (DCI)' })}
+        <label className="field">{t({ ar: 'الدواء (الاسم العلمي)', fr: 'Médicament (DCI)' })}
           <select name="dci" value={dci} onChange={(e) => { setDci(e.target.value); setStrength(SAMPLE_DRUGS.find((d) => d.dci === e.target.value)!.strengths[0]); }}>
             {SAMPLE_DRUGS.map((d) => <option key={d.dci}>{d.dci}</option>)}
           </select>
         </label>
-        <label className="field">{t({ en: 'Strength', fr: 'Dosage' })}
+        <label className="field">{t({ ar: 'الجرعة', fr: 'Dosage' })}
           <select name="strength" value={strength} onChange={(e) => setStrength(e.target.value)}>{drug.strengths.map((x) => <option key={x}>{x}</option>)}</select>
         </label>
-        <label className="field">{t({ en: 'Days', fr: 'Jours' })}
+        <label className="field">{t({ ar: 'المدة بالأيام', fr: 'Jours' })}
           <input name="days" type="number" min={1} max={90} value={days} onChange={(e) => setDays(Math.max(1, Math.min(90, Number(e.target.value) || 1)))} />
         </label>
       </div>
-      <label className="field">{t({ en: 'How to take it', fr: 'Posologie' })}
-        <input name="dosage" value={dosage} onChange={(e) => setDosage(e.target.value)} placeholder={t({ en: '1 tablet each morning', fr: '1 comprimé le matin' })} />
+      <label className="field">{t({ ar: 'طريقة الاستعمال', fr: 'Posologie' })}
+        <input name="dosage" value={dosage} onChange={(e) => setDosage(e.target.value)} placeholder={t({ ar: 'قرص واحد كل صباح', fr: '1 comprimé le matin' })} />
       </label>
-      {clash && <p className="error" role="alert" data-testid="allergy-warning">{t({ en: `Recorded allergy: ${clash}. Check before prescribing ${dci}.`, fr: `Allergie enregistrée : ${clash}. Vérifiez avant de prescrire ${dci}.` })}</p>}
-      <div className="row-actions">
-        <Button variant="secondary" disabled={!current()} onClick={() => { setLines([...lines, current()!]); setDosage(''); }}>{t({ en: 'Add another medicine', fr: 'Ajouter un médicament' })}</Button>
-        <Button onClick={issue} disabled={busy || (!lines.length && !current())}>{t({ en: 'Sign prescription', fr: 'Signer l’ordonnance' })}</Button>
+      {clash && <p className="alert alert-error" role="alert" data-testid="allergy-warning">{t({ ar: `حساسية مسجّلة: ${clash}. تحقّق قبل وصف ${dci}.`, fr: `Allergie enregistrée : ${clash}. Vérifiez avant de prescrire ${dci}.` })}</p>}
+      <div className="row-actions" style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+        <Button variant="secondary" disabled={!current()} onClick={() => { setLines([...lines, current()!]); setDosage(''); }}>{t({ ar: 'أضف دواءً آخر', fr: 'Ajouter un médicament' })}</Button>
+        <Button icon="pill" onClick={issue} disabled={busy || (!lines.length && !current())}>{t({ ar: 'وقّع الوصفة', fr: 'Signer l’ordonnance' })}</Button>
       </div>
       <ErrorLine error={error} />
       {qr && (
         <div style={{ marginTop: 'var(--ed-space-6)' }}>
-          <p className="ok">{t({ en: 'Signed. The patient has this code in their record; any pharmacy can check it.', fr: 'Signée. Le patient retrouve ce code dans son dossier ; toute pharmacie peut le vérifier.' })}</p>
-          <QrCode text={qr} label={t({ en: 'Prescription QR code', fr: 'QR code de l’ordonnance' })} />
-          <label className="field">{t({ en: 'Code text', fr: 'Texte du code' })}<textarea readOnly value={qr} data-testid="qr-text" rows={3} onFocus={(e) => e.target.select()} /></label>
-          <p className="small muted"><SimBadge what="TunTrust" /> {t({ en: 'Signed with your E-Doctour key; the TunTrust legal signature is pending.', fr: 'Signée avec votre clé E-Doctour ; la signature légale TunTrust est en attente.' })}</p>
+          <p className="alert alert-ok">{t({ ar: 'وُقّعت. يجد المريض هذا الرمز في ملفه، ويمكن لأي صيدلية التحقق منه.', fr: 'Signée. Le patient retrouve ce code dans son dossier ; toute pharmacie peut le vérifier.' })}</p>
+          <QrCode text={qr} label={t({ ar: 'رمز QR للوصفة', fr: 'QR code de l’ordonnance' })} />
+          <label className="field">{t({ ar: 'نص الرمز', fr: 'Texte du code' })}<textarea readOnly value={qr} data-testid="qr-text" rows={3} onFocus={(e) => e.target.select()} /></label>
+          <p className="small muted"><SimBadge what="TunTrust" /> {t({ ar: 'موقّعة بمفتاحك في إي-دكتور؛ التوقيع القانوني عبر TunTrust قيد الانتظار.', fr: 'Signée avec votre clé E-Doctour ; la signature légale TunTrust est en attente.' })}</p>
         </div>
       )}
     </section>

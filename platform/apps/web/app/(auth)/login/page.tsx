@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { generateIdentity, ready } from '@edoctour/crypto';
@@ -6,7 +7,9 @@ import { api, ApiError } from '@/lib/api';
 import { loadIdentity, saveIdentity } from '@/lib/keystore';
 import { setSession, homeFor, type Role } from '@/lib/session';
 import { useT } from '@/lib/i18n';
-import { Button, ErrorLine, SimBadge } from '@/components/ui';
+import { ErrorLine, SimBadge } from '@/components/ui';
+import { CodeStep, PhoneField, requestCode, usePhoneCode } from '@/components/PhoneCode';
+import { Icon } from '@/components/Icon';
 
 type Me = { userId: string; role: Role; displayName: string; patientId?: string; practitionerId?: string; signPublic: string };
 
@@ -14,68 +17,65 @@ function Login() {
   const t = useT();
   const router = useRouter();
   const params = useSearchParams();
-  const [phone, setPhone] = useState('');
-  const [devCode, setDevCode] = useState<string | null>(null);
-  const [code, setCode] = useState('');
+  const st = usePhoneCode();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function sendCode() {
+  async function send() {
     setError(null); setBusy(true);
-    try { setDevCode((await api<{ devCode: string }>('/auth/otp', { body: { phone } })).devCode); }
-    catch { setError(t({ en: 'Check the phone number.', fr: 'Vérifiez le numéro.' })); }
-    finally { setBusy(false); }
+    try { await requestCode(st); } catch { setError(t({ ar: 'تحقّق من الرقم: 8 أرقام، أو 216+ ثم 8 أرقام.', fr: 'Vérifiez le numéro : 8 chiffres, ou +216 puis 8 chiffres.' })); } finally { setBusy(false); }
   }
 
   async function signIn() {
     setError(null); setBusy(true);
     try {
       await ready();
-      const { token } = await api<{ token: string }>('/auth/login', { body: { phone, code } });
+      const { token } = await api<{ token: string }>('/auth/login', { body: { phone: st.normalized, code: st.code } });
       let me = await api<Me>('/me', { token });
       let keys = await loadIdentity(me.userId);
       if (!keys && me.role !== 'patient') {
-        // First sign-in on this device (simulated verification: doctors are seeded as verified). Register this device's keys.
+        // First sign-in of a sample doctor on this device: register this device's keys (identity checks are simulated).
         const fresh = generateIdentity();
         try {
           await api('/me/keys', { token, body: { signPublic: fresh.signPublic, boxPublic: fresh.boxPublic } });
           await saveIdentity(me.userId, fresh);
           keys = fresh;
           me = await api<Me>('/me', { token });
-        } catch (e) {
-          if (!(e instanceof ApiError && e.code === 'keys_already_registered')) throw e;
-          // Keys already exist on another device: replacing them would break past signatures and shared records.
-        }
+        } catch (e) { if (!(e instanceof ApiError && e.code === 'keys_already_registered')) throw e; }
       }
       if (!keys) {
-        setError(me.role !== 'patient' ? t({ en: 'Your signing keys are on another device. Sign in there: moving keys to a new device is not available yet.', fr: 'Vos clés de signature sont sur un autre appareil. Connectez-vous depuis celui-ci : le transfert de clés n’est pas encore disponible.' }) : t({ en: 'This device does not hold your keys, so your record cannot be opened here. Use the device where you created it. (Recovery is coming.)', fr: 'Cet appareil ne contient pas vos clés : votre dossier ne peut pas être ouvert ici. Utilisez l’appareil où vous l’avez créé.' }));
+        setError(me.role !== 'patient'
+          ? t({ ar: 'مفاتيح التوقيع الخاصة بك موجودة على جهاز آخر. ادخل من ذلك الجهاز، أو أنشئ حساب طبيب جديدًا لهذا العرض.', fr: 'Vos clés de signature sont sur un autre appareil. Connectez-vous depuis celui-ci, ou créez un nouveau compte médecin pour cette démo.' })
+          : t({ ar: 'هذا الجهاز لا يحمل مفاتيحك، لذلك لا يمكن فتح ملفك هنا. استعمل الجهاز الذي أنشأت عليه ملفك.', fr: 'Cet appareil ne contient pas vos clés : votre dossier ne peut pas être ouvert ici. Utilisez l’appareil où vous l’avez créé.' }));
         return;
       }
       setSession({ token, userId: me.userId, role: me.role, name: me.displayName, patientId: me.patientId, practitionerId: me.practitionerId });
       const next = params.get('next');
-      router.push(next && next.startsWith('/') ? next : homeFor(me.role));
-    } catch {
-      setError(t({ en: 'That code does not match, or this number has no account.', fr: 'Ce code ne correspond pas, ou ce numéro n’a pas de compte.' }));
+      router.push(next && next.startsWith('/') && !next.startsWith('//') ? next : homeFor(me.role));
+    } catch (e) {
+      setError(e instanceof ApiError && e.code === 'not_registered'
+        ? t({ ar: 'لا يوجد حساب بهذا الرقم. أنشئ ملفك أولًا.', fr: 'Aucun compte pour ce numéro. Créez d’abord votre dossier.' })
+        : t({ ar: 'الرمز غير صحيح أو انتهت صلاحيته. اطلب رمزًا جديدًا.', fr: 'Ce code est incorrect ou expiré. Demandez-en un nouveau.' }));
     } finally { setBusy(false); }
   }
 
+  const doctor = params.get('as') === 'practitioner';
   return (
-    <main>
-      <h1>{params.get('as') === 'practitioner' ? t({ en: 'Doctor sign-in', fr: 'Connexion médecin' }) : t({ en: 'Sign in', fr: 'Se connecter' })}</h1>
-      {params.get('as') === 'practitioner' && <p className="muted"><SimBadge /> {t({ en: 'Sample doctors are already verified. Their numbers are +21650000001 to +21650000006.', fr: 'Les médecins fictifs sont déjà vérifiés. Leurs numéros vont de +21650000001 à +21650000006.' })}</p>}
-      <label className="field">{t({ en: 'Mobile number', fr: 'Numéro de mobile' })}
-        <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="tel" name="phone" />
-      </label>
-      {!devCode ? <Button onClick={sendCode} disabled={busy || !phone}>{t({ en: 'Send me a code', fr: 'Recevoir un code' })}</Button> : (
-        <>
-          <p className="notice"><SimBadge what="SMS" /> {t({ en: 'Your code is', fr: 'Votre code est' })} <strong data-testid="dev-code">{devCode}</strong></p>
-          <label className="field">{t({ en: 'Code from the SMS', fr: 'Code reçu par SMS' })}
-            <input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" name="code" />
-          </label>
-          <Button onClick={signIn} disabled={busy || code.length !== 6}>{t({ en: 'Sign in', fr: 'Se connecter' })}</Button>
-        </>
-      )}
-      <ErrorLine error={error} />
+    <main className="auth">
+      <div className="sheet">
+        <h1>{doctor ? t({ ar: 'دخول الأطباء', fr: 'Connexion médecin' }) : t({ ar: 'الدخول إلى ملفك', fr: 'Accéder à votre dossier' })}</h1>
+        <p className="keynote"><Icon name="key" size={18} />{t({ ar: 'يُفتح ملفك بالمفاتيح المحفوظة على هذا الجهاز. لا كلمة سر لتتذكرها.', fr: 'Votre dossier s’ouvre avec les clés gardées sur cet appareil. Aucun mot de passe à retenir.' })}</p>
+        <PhoneField st={st} />
+        <CodeStep st={st} busy={busy} onSend={send} onSubmit={signIn} submitLabel={t({ ar: 'دخول', fr: 'Se connecter' })} />
+        <ErrorLine error={error} />
+        {doctor && (
+          <details className="demo-accounts">
+            <summary>{t({ ar: 'أطباء العرض التجريبي', fr: 'Médecins de démonstration' })}</summary>
+            <p className="small muted"><SimBadge /> {t({ ar: 'أرقامهم من 21650000001+ إلى 21650000006+. أول من يدخل بحساب منها يحتفظ به حتى إعادة ضبط العرض: الأفضل أن تسجّل حساب طبيب خاصًا بك.', fr: 'Numéros +21650000001 à +21650000006. Le premier qui se connecte à l’un d’eux le garde jusqu’à la remise à zéro : mieux vaut créer votre propre compte médecin.' })}</p>
+          </details>
+        )}
+      </div>
+      <p className="auth-switch">{t({ ar: 'ليس لديك حساب؟', fr: 'Pas encore de compte ?' })} <Link href={doctor ? '/signup?role=practitioner' : '/signup'}>{t({ ar: 'أنشئ حسابًا', fr: 'Créer un compte' })}</Link></p>
     </main>
   );
 }

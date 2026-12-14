@@ -3,62 +3,100 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { Logo } from './Logo';
+import { Icon, type IconName } from './Icon';
 import { useLang, useT, type Copy } from '@/lib/i18n';
-import { setSession, useSession, type Role } from '@/lib/session';
+import { setSession, useSession, homeFor, type Role } from '@/lib/session';
 
-const NAV: Record<Role, { href: string; label: Copy }[]> = {
+type NavItem = { href: string; label: Copy; icon: IconName };
+const NAV: Record<Role, NavItem[]> = {
   patient: [
-    { href: '/record', label: { en: 'My record', fr: 'Mon dossier' } },
-    { href: '/directory', label: { en: 'Find a doctor', fr: 'Trouver un médecin' } },
-    { href: '/appointments', label: { en: 'Appointments', fr: 'Rendez-vous' } },
-    { href: '/consent', label: { en: 'Sharing', fr: 'Partage' } },
-    { href: '/access-log', label: { en: 'Who saw what', fr: 'Qui a consulté' } },
+    { href: '/record', label: { ar: 'ملفي', fr: 'Mon dossier' }, icon: 'record' },
+    { href: '/directory', label: { ar: 'الأطباء', fr: 'Médecins' }, icon: 'search' },
+    { href: '/appointments', label: { ar: 'مواعيدي', fr: 'Rendez-vous' }, icon: 'calendar' },
+    { href: '/consent', label: { ar: 'المشاركة', fr: 'Partage' }, icon: 'key' },
+    { href: '/access-log', label: { ar: 'من اطّلع', fr: 'Accès' }, icon: 'eye' },
   ],
-  practitioner: [{ href: '/doctor', label: { en: 'Patients', fr: 'Patients' } }],
-  pharmacist: [{ href: '/pharmacy', label: { en: 'Check a prescription', fr: 'Vérifier une ordonnance' } }],
+  practitioner: [
+    { href: '/doctor', label: { ar: 'جدول المواعيد', fr: 'Agenda' }, icon: 'calendar' },
+    { href: '/directory', label: { ar: 'دليل الأطباء', fr: 'Annuaire' }, icon: 'search' },
+  ],
+  pharmacist: [{ href: '/pharmacy', label: { ar: 'التحقق من وصفة', fr: 'Vérifier une ordonnance' }, icon: 'qr' }],
 };
+
+/** Language switch: always names the other language in that language. */
+export function LangSwitch({ className = '' }: { className?: string }) {
+  const { lang, setLang } = useLang();
+  const other = lang === 'ar' ? 'fr' : 'ar';
+  return (
+    <button type="button" className={`lang-switch ${className}`} onClick={() => setLang(other)} lang={other}>
+      <Icon name="globe" size={18} />{other === 'fr' ? 'Français' : 'العربية'}
+    </button>
+  );
+}
 
 export function Shell({ children }: { children: ReactNode }) {
   const s = useSession();
   const path = usePathname();
   const router = useRouter();
-  const { lang, setLang } = useLang();
   const t = useT();
+  const immersive = path.startsWith('/consult/');
+  if (immersive) return <>{children}</>;
+  const nav = s ? NAV[s.role] : [];
+  const active = (href: string) => path === href || (href !== '/' && path.startsWith(href + '/'));
   return (
-    <>
-      <p className="demo-banner" role="note">
+    <div className={`app${s ? ' signed-in' : ''}${s && s.role === 'patient' ? ' has-tabbar' : ''}`}>
+      <a className="skip" href="#main">{t({ ar: 'انتقل إلى المحتوى', fr: 'Aller au contenu' })}</a>
+      <p className="demo-strip" role="note">
         {t({
-          en: 'Public demo with sample data. It resets without notice. Do not enter real health information or your real phone number.',
-          fr: 'Démo publique avec des données fictives, réinitialisée sans préavis. N’entrez ni données de santé réelles ni votre vrai numéro.',
+          ar: 'نسخة تجريبية عامة ببيانات وهمية تُمسح دون إشعار. لا تُدخل معطيات صحية حقيقية ولا رقم هاتفك الحقيقي.',
+          fr: 'Démo publique avec des données fictives, effacées sans préavis. N’entrez ni données de santé réelles ni votre vrai numéro.',
         })}
       </p>
-      <header className="shell-header">
-        <div className="shell-bar">
-          <Logo />
-          <nav className="shell-nav" aria-label={t({ en: 'Main', fr: 'Principale' })}>
-            {s && NAV[s.role].map((n) => (
-              <Link key={n.href} href={n.href} aria-current={path === n.href ? 'page' : undefined}>{t(n.label)}</Link>
-            ))}
-            <button type="button" className="btn btn-quiet small" onClick={() => setLang(lang === 'en' ? 'fr' : 'en')} lang={lang === 'en' ? 'fr' : 'en'}>
-              {lang === 'en' ? 'Français' : 'English'}
-            </button>
+      <header className="topbar">
+        <div className="topbar-inner">
+          <Logo href={s ? homeFor(s.role) : '/'} />
+          {nav.length > 0 && (
+            <nav className="topnav" aria-label={t({ ar: 'القائمة الرئيسية', fr: 'Navigation principale' })}>
+              {nav.map((n) => (
+                <Link key={n.href} href={n.href} aria-current={active(n.href) ? 'page' : undefined}><Icon name={n.icon} size={18} />{t(n.label)}</Link>
+              ))}
+            </nav>
+          )}
+          <div className="topbar-end">
+            <LangSwitch />
             {s ? (
-              <button type="button" className="btn btn-quiet small" onClick={() => { setSession(null); router.push('/'); }}>
-                {t({ en: 'Sign out', fr: 'Se déconnecter' })}
-              </button>
-            ) : (
-              <Link href="/login">{t({ en: 'Sign in', fr: 'Se connecter' })}</Link>
+              <>
+                <span className="who" title={s.name}><bdi>{s.name}</bdi></span>
+                <button type="button" className="icon-btn" onClick={() => { setSession(null); router.push('/'); }} aria-label={t({ ar: 'تسجيل الخروج', fr: 'Se déconnecter' })} title={t({ ar: 'تسجيل الخروج', fr: 'Se déconnecter' })}>
+                  <Icon name="logout" />
+                </button>
+              </>
+            ) : s === null && (
+              <>
+                <Link className="topbar-link" href="/login">{t({ ar: 'الدخول', fr: 'Se connecter' })}</Link>
+                <Link className="btn btn-yes btn-sm" href="/signup">{t({ ar: 'أنشئ ملفك', fr: 'Créer mon dossier' })}</Link>
+              </>
             )}
-          </nav>
+          </div>
         </div>
       </header>
-      {children}
+      <div id="main" className="app-main">{children}</div>
+      {s && s.role === 'patient' && (
+        <nav className="tabbar" aria-label={t({ ar: 'القائمة الرئيسية', fr: 'Navigation principale' })}>
+          {nav.map((n) => (
+            <Link key={n.href} href={n.href} aria-current={active(n.href) ? 'page' : undefined}><Icon name={n.icon} size={22} /><span>{t(n.label)}</span></Link>
+          ))}
+        </nav>
+      )}
       <footer className="footer">
-        {t({
-          en: 'Demo build. Doctors, clinics, prices and pharmacies are sample data. SMS codes, D17, Flouci and TunTrust signatures are simulated: no real money or identity is involved.',
-          fr: 'Version de démonstration. Médecins, cliniques, tarifs et pharmacies sont fictifs. Codes SMS, D17, Flouci et signatures TunTrust sont simulés : aucun argent ni identité réels.',
-        })}
+        <div className="footer-inner">
+          <p className="emergency"><Icon name="phone" size={18} />{t({ ar: 'حالة طارئة؟ اتصل الآن بالإسعاف على الرقم 190.', fr: 'Une urgence ? Appelez le SAMU au 190 maintenant.' })}</p>
+          <p>{t({
+            ar: 'الأطباء والمصحات والأسعار والصيدليات في هذا العرض وهمية. رموز الرسائل القصيرة، والدفع عبر D17 أو Flouci، وتوقيعات TunTrust ومراقبة الهيئة الوطنية للأطباء كلها محاكاة: لا مال ولا هوية حقيقية.',
+            fr: 'Médecins, cliniques, tarifs et pharmacies sont fictifs dans cette démo. Codes SMS, D17, Flouci, signatures TunTrust et contrôle CNOM sont simulés : ni argent ni identité réels.',
+          })}</p>
+        </div>
       </footer>
-    </>
+    </div>
   );
 }
