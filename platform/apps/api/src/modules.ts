@@ -1,2 +1,3 @@
 // Feature modules are imported here for their registerModule() side effect.
-export {};
+import './directory';
+import './booking';
