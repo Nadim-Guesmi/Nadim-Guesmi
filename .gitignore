@@ -1,0 +1,10 @@
+node_modules/
+.next/
+platform/**/dist/
+*.pglite/
+.superpowers/
+platform/apps/web/app/brand-tokens.css
+platform/apps/web/app/icon.svg
+platform/apps/web/public/brand/
+platform/apps/web/next-env.d.ts
+*.tsbuildinfo
