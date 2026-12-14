@@ -9,7 +9,14 @@ buildTokens(root + 'tokens/');
 const tokens = JSON.parse(readFileSync(root + 'tokens/tokens.json', 'utf8'));
 const css = readFileSync(root + 'tokens/tokens.css', 'utf8');
 const logo = (f) => readFileSync(root + 'logo/' + f, 'utf8').replace(/<title>.*?<\/title>/, '');
-const onDark = (svg) => svg.replace(/fill="#0B3B3A">/g, 'fill="#FBF7F2">').replace('fill="#1F8A82"', 'fill="#D7EEEB"');
+// Recolour a light-ground logo for dark grounds: wordmark and bubble to off-white, keyhole and ring to teal 900.
+const onDark = (svg) => svg
+  .replace(/<text([^>]*)fill="#0B3B3A">/g, '<text$1fill="#FBF7F2">').replace('fill="#1F8A82"', 'fill="#D7EEEB"')
+  .replace('<g data-part="mark"><g fill="#0E5E5A">', '<g data-part="mark"><g fill="#FBF7F2">')
+  .replace('<g fill="#FBF7F2"><circle cx="31"', '<g fill="#0B3B3A"><circle cx="31"')
+  .replace('stroke="#FBF7F2"', 'stroke="#0B3B3A"');
+// Theme-aware mark for UI chrome: light-ground mark, swapped for the on-dark mark in dark theme.
+const themedMark = () => `<span class="mk">${logo('mark.svg')}${logo('mark-on-dark.svg')}</span>`;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const swatches = [
@@ -66,7 +73,7 @@ h1,h2,h3{font-weight:600;line-height:1.1;margin:0}
 .tags span{border-top:3px solid #FF6B57;padding-top:6px}
 nav{background:var(--ed-color-primary);display:flex;overflow-x:auto;padding:6px 12px;gap:4px}
 nav a{flex:none;color:var(--ed-color-primaryInk);text-decoration:none;padding:10px 12px;border-radius:8px}
-nav a:hover,nav a:focus-visible{background:var(--ed-color-accent);color:#fff;outline:none}
+nav a:hover,nav a:focus-visible{background:var(--ed-color-primaryInk);color:var(--ed-color-primary);text-decoration:underline 3px var(--ed-color-accent);text-underline-offset:6px;outline:none}
 @media(min-width:900px){nav{position:sticky;top:0;z-index:2}}
 main section{padding:56px 0;border-bottom:1px solid var(--ed-color-border)}
 main h2{font-size:clamp(28px,3.4vw,38px);margin-bottom:8px}
@@ -77,7 +84,7 @@ main h2{font-size:clamp(28px,3.4vw,38px);margin-bottom:8px}
 .cap{font-size:14px;color:var(--ed-color-inkMuted);margin-top:8px}
 .rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px;margin-top:32px}
 .rules h3{font-size:19px;margin-bottom:8px}
-.dont{background:var(--ed-color-surface);border:2px solid var(--ed-color-error);border-radius:12px;padding:16px;display:grid;place-items:center;height:110px;overflow:hidden}
+.dont{background:#FBF7F2;border:2px solid var(--ed-color-error);border-radius:12px;padding:16px;display:grid;place-items:center;height:110px;overflow:hidden}
 .dont svg{width:64px;height:64px}
 .grid li>span{display:block;font-size:14px;margin-top:6px}
 .sw li{background:var(--ed-color-surface);border:1px solid var(--ed-color-border);border-radius:14px;overflow:hidden;display:grid;gap:2px;padding-bottom:12px}
@@ -101,6 +108,9 @@ td[dir=rtl]{text-align:right}
 .phone{background:var(--ed-color-surface);border:1px solid var(--ed-color-border);border-radius:28px;padding:22px;max-width:380px;box-shadow:0 10px 30px #0b3b3a1f}
 .phone header{display:flex;align-items:center;gap:10px;font-weight:600;margin-bottom:18px}
 .phone header svg{width:30px;height:30px}
+.mk{display:inline-flex}.mk>svg:last-child{display:none}
+[data-theme=dark] .mk>svg:first-child{display:none}[data-theme=dark] .mk>svg:last-child{display:block}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .mk>svg:first-child{display:none}:root:not([data-theme=light]) .mk>svg:last-child{display:block}}
 .who{display:flex;gap:12px;align-items:center;margin-bottom:12px}
 .av{width:44px;height:44px;border-radius:50%;background:var(--ed-color-primarySoft);display:grid;place-items:center;font-weight:600;color:var(--ed-color-primary)}
 .who small,.phone small{color:var(--ed-color-inkMuted);font-size:13.5px}
@@ -130,11 +140,11 @@ footer{padding:32px 0 56px;color:var(--ed-color-inkMuted);font-size:14px}
 <nav aria-label="Sections"><a href="#logo">Logo</a><a href="#colour">Colour</a><a href="#type">Typography</a><a href="#voice">Voice</a><a href="#use">In use</a><a href="#open">Open items</a></nav>
 <main class="wrap">
 <section id="logo"><h2>Logo</h2>
-<p class="lead">A speech bubble for the consultation, a keyhole for a record only the patient can open, and a coral dot for "online now". The keyhole must stay visible at every size. Below 24 px, use the app-icon form.</p>
+<p class="lead">A speech bubble for the consultation, a keyhole for a record only the patient can open, and a coral dot for "online now". The keyhole must stay visible at every size. Below 24 px, use the favicon form. On dark grounds, use the on-dark mark (off-white bubble).</p>
 <ul class="grid">
 <li><div class="tile" style="background:#FBF7F2;border:1px solid #C9DAD7">${logo('lockup-ltr.svg')}</div><div class="cap">Primary lockup, left to right</div></li>
 <li><div class="tile" style="background:#FBF7F2;border:1px solid #C9DAD7">${logo('lockup-rtl.svg')}</div><div class="cap">Arabic lockup: the mark sits on the right and is never mirrored</div></li>
-<li><div class="tile" style="background:#0B3B3A">${onDark(logo('lockup-ltr.svg'))}</div><div class="cap">On teal 900</div></li>
+<li><div class="tile" style="background:#0B3B3A;border:1px solid #2A6662">${onDark(logo('lockup-ltr.svg'))}</div><div class="cap">On teal 900: off-white bubble, teal keyhole</div></li>
 <li><div class="tile" style="background:#D7EEEB"><div style="width:140px">${logo('app-icon.svg')}</div></div><div class="cap">App icon</div></li>
 <li><div class="tile" style="background:#FBF7F2;border:1px solid #C9DAD7;color:#0B3B3A"><div style="width:96px">${logo('mark-mono.svg')}</div></div><div class="cap">One colour (currentColor) for stamps, fax and print</div></li>
 <li><div class="tile" style="background:#FBF7F2;border:1px solid #C9DAD7;gap:12px;grid-auto-flow:column"><div style="width:48px">${logo('favicon.svg')}</div><div style="width:32px">${logo('favicon.svg')}</div><div style="width:16px">${logo('favicon.svg')}</div></div><div class="cap">Favicon at 48, 32 and 16 px</div></li>
@@ -171,7 +181,7 @@ footer{padding:32px 0 56px;color:var(--ed-color-inkMuted);font-size:14px}
 <section id="use"><h2>In use</h2>
 <p class="lead">Two moments from the app, in the brand: a consent request and a signed e-prescription.</p>
 <div class="use">
-<div class="phone"><header>${logo('mark.svg')} E-Doctour</header>
+<div class="phone"><header>${themedMark()} E-Doctour</header>
 <div class="who"><span class="av">LB</span><div><b>Dr Leila Ben Salah</b><br><small>Cardiology · Clinique Les Oliviers · private</small></div></div>
 <p>Asks to see your record for <b>90 days</b>. You choose what is shared.</p>
 <div class="opt"><span>Lab results</span><i></i></div>
@@ -180,7 +190,7 @@ footer{padding:32px 0 56px;color:var(--ed-color-inkMuted);font-size:14px}
 <div class="opt"><span>Mental health</span><i class="off"></i></div>
 <div class="btns"><button class="btn ghost" type="button">Decline</button><button class="btn" type="button">Approve</button></div>
 <p class="note">Encrypted on your phone. You can withdraw access at any time.</p></div>
-<div class="phone"><header>${logo('mark.svg')} E-Prescription</header>
+<div class="phone"><header>${themedMark()} E-Prescription</header>
 <div class="rx"><div><b>Dr Leila Ben Salah</b><br><small>CNOM 12345 · 14 Dec 2026</small><br><span class="ok">Signed · TunTrust</span></div><div class="qr" role="img" aria-label="Verification QR code (illustration)"></div></div>
 <div class="line"><b>Bisoprolol 5 mg</b><br><small>1 tablet each morning · 30 days</small></div>
 <div class="line"><b>Atorvastatin 20 mg</b><br><small>1 tablet each evening · 30 days</small></div>

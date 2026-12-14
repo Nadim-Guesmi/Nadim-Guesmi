@@ -18,7 +18,7 @@ test('contrast helper matches WCAG reference values', () => {
 test('text pairs pass AA in both themes', () => {
   for (const t of themes) {
     const c = tokens.color[t];
-    for (const [fg, bg] of [['ink', 'bg'], ['ink', 'surface'], ['inkMuted', 'bg'], ['inkMuted', 'surface'], ['primaryInk', 'primary'], ['error', 'bg'], ['success', 'bg']]) {
+    for (const [fg, bg] of [['ink', 'bg'], ['ink', 'surface'], ['inkMuted', 'bg'], ['inkMuted', 'surface'], ['primaryInk', 'primary'], ['error', 'bg'], ['success', 'bg'], ['ink', 'primarySoft'], ['primary', 'primarySoft']]) {
       const r = contrast(c[fg], c[bg]);
       assert.ok(r >= 4.5, `${t}: ${fg} on ${bg} is ${r.toFixed(2)}`);
     }

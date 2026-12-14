@@ -4,9 +4,10 @@ import { readFileSync, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { paletteHexes } from '../palette.mjs';
+import { contrast } from '../tokens/build.mjs';
 
 const dir = fileURLToPath(new URL('../logo/', import.meta.url));
-const files = ['mark.svg', 'mark-mono.svg', 'lockup-ltr.svg', 'lockup-rtl.svg', 'app-icon.svg', 'favicon.svg'];
+const files = ['mark.svg', 'mark-on-dark.svg', 'mark-mono.svg', 'lockup-ltr.svg', 'lockup-rtl.svg', 'app-icon.svg', 'favicon.svg'];
 const read = (f) => readFileSync(dir + f, 'utf8');
 const { chromium } = createRequire(import.meta.url)('playwright');
 
@@ -75,4 +76,28 @@ test('rtl lockup renders Arabic wordmark', async () => {
   }));
   assert.ok(box.w > 0, 'Arabic text has no width');
   assert.ok(box.markX > box.textX, 'RTL lockup must place the mark to the right of the Arabic wordmark');
+});
+
+async function pixelAt(file, size, x, y) {
+  const html = `<body style="margin:0">${read(file).replace('<svg', `<svg width="${size}" height="${size}"`)}</body>`;
+  return withPage(html, (page) => page.evaluate(async ([s, px, py]) => {
+    const img = new Image();
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(document.querySelector('svg')));
+    await img.decode();
+    const c = document.createElement('canvas'); c.width = c.height = s;
+    const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, s, s);
+    return Array.from(ctx.getImageData(px, py, 1, 1).data);
+  }, [size, x, y]), { width: size, height: size });
+}
+const lum = ([r, g, b]) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+
+test('favicon keyhole is visible at 16px (dark pixel inside the light bubble)', async () => {
+  const bubble = await pixelAt('favicon.svg', 16, 4, 8);   // bubble body, left of keyhole
+  const hole = await pixelAt('favicon.svg', 16, 7, 7);     // keyhole stem
+  assert.ok(lum(bubble) - lum(hole) > 0.35, `keyhole not distinguishable: bubble ${bubble} vs hole ${hole}`);
+});
+
+test('mark-on-dark bubble reaches 3:1 on teal 900 and dark surface', () => {
+  const fill = read('mark-on-dark.svg').match(/data-part="mark"><g fill="(#[0-9A-Fa-f]{6})"/)[1];
+  for (const bg of ['#0B3B3A', '#0F4847']) assert.ok(contrast(fill, bg) >= 3, `bubble ${fill} on ${bg}`);
 });

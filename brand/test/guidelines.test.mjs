@@ -45,3 +45,64 @@ test('swatches show measured contrast ratios', async () => {
   const n = await withPage(1240, (p) => p.$$eval('[data-contrast]', (e) => e.filter((x) => /\d+\.\d:1/.test(x.textContent)).length));
   assert.ok(n >= 8, `only ${n} contrast labels`);
 });
+
+const scanAA = () => {
+  const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const parse = (c) => c.match(/[\d.]+/g).map(Number);
+  const L = ([r, g, b]) => 0.2126 * lin(r / 255) + 0.7152 * lin(g / 255) + 0.0722 * lin(b / 255);
+  const ratio = (a, b) => { const [x, y] = [L(a), L(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  const bgOf = (el) => { for (; el; el = el.parentElement) { const c = parse(getComputedStyle(el).backgroundColor); if (c.length < 4 || c[3] > 0) return c; } return [255, 255, 255]; };
+  const bad = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = walker.nextNode());) {
+    const el = n.parentElement; if (!n.textContent.trim() || el.closest('svg')) continue;
+    const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || el.offsetParent === null && cs.position !== 'fixed') continue;
+    const size = parseFloat(cs.fontSize), bold = parseInt(cs.fontWeight) >= 600;
+    const need = size >= 24 || (bold && size >= 18.66) ? 3 : 4.5;
+    const r = ratio(parse(cs.color), bgOf(el));
+    if (r < need) bad.push(`${n.textContent.trim().slice(0, 30)} ${r.toFixed(2)}`);
+  }
+  return bad;
+};
+
+for (const theme of ['light', 'dark']) {
+  test(`all page text passes AA in ${theme} theme`, async () => {
+    const bad = await withPage(1240, async (p) => { await p.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme); return p.evaluate(scanAA); });
+    assert.deepEqual(bad, []);
+  });
+}
+
+test('nav link text stays AA on hover', async () => {
+  const bad = await withPage(1240, async (p) => { await p.hover('nav a[href="#colour"]'); await p.waitForTimeout(400); return p.evaluate(scanAA); });
+  assert.deepEqual(bad, []);
+});
+
+test('small-size guidance points to the favicon form', async () => {
+  const txt = await withPage(1240, (p) => p.textContent('#logo .lead'));
+  assert.match(txt, /favicon form/);
+});
+
+test('every visible mark bubble reaches 3:1 against its ground in dark theme', async () => {
+  const bad = await withPage(1240, async (p) => {
+    await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+    return p.evaluate(() => {
+      const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+      const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+      const parse = (c) => c.match(/[\d.]+/g).map(Number);
+      const L = ([r, g, b]) => 0.2126 * lin(r / 255) + 0.7152 * lin(g / 255) + 0.0722 * lin(b / 255);
+      const ratio = (a, b) => { const [x, y] = [L(a), L(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+      const bgOf = (el) => { for (; el; el = el.parentElement) { if (!(el instanceof HTMLElement)) continue; const c = parse(getComputedStyle(el).backgroundColor); if (c.length < 4 || c[3] > 0) return c; } return [255, 255, 255]; };
+      const out = [];
+      for (const m of document.querySelectorAll('[data-part=mark]')) {
+        const svg = m.closest('svg'); if (!svg.getClientRects().length || getComputedStyle(svg).display === 'none') continue;
+        if (svg.closest('.dont')) continue; // misuse demos are deliberately wrong
+        const fill = m.querySelector('g').getAttribute('fill');
+        const tile = svg.querySelector(':scope > rect[fill]'); // icons carry their own ground
+        const r = ratio(hex(fill), tile ? hex(tile.getAttribute('fill')) : bgOf(svg.parentElement));
+        if (r < 3) out.push(`${svg.parentElement.className || svg.parentElement.tagName} ${fill} ${r.toFixed(2)}`);
+      }
+      return out;
+    });
+  });
+  assert.deepEqual(bad, []);
+});
