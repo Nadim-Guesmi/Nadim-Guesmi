@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+import { makeApp, register, auth } from './helpers';
+
+describe('auth', () => {
+  it('register patient stores public keys and returns token', async () => {
+    const { app, db } = await makeApp();
+    const r = await register(app, 'patient', '+21620000001', 'Amel');
+    expect(r.token).toMatch(/.{40,}/);
+    expect(r.patientId).toMatch(/^pat_/);
+    const { rows } = await db.query<{ sign_public: string }>('SELECT sign_public FROM app_user WHERE user_id=$1', [r.userId]);
+    expect(rows[0].sign_public).toBe(r.keys.signPublic);
+    const me = await app.inject({ method: 'GET', url: '/me', headers: auth(r.token) });
+    expect(me.json()).toMatchObject({ role: 'patient', patientId: r.patientId });
+  });
+  it('wrong OTP is rejected with 401', async () => {
+    const { app } = await makeApp();
+    await app.inject({ method: 'POST', url: '/auth/otp', payload: { phone: '+21620000002' } });
+    const res = await app.inject({ method: 'POST', url: '/auth/register', payload: { phone: '+21620000002', code: '000000', role: 'patient', displayName: 'X', signPublic: 'a', boxPublic: 'b' } });
+    expect(res.statusCode).toBe(401);
+  });
+  it('OTP is single use', async () => {
+    const { app } = await makeApp();
+    const r = await register(app, 'patient', '+21620000003');
+    const again = await app.inject({ method: 'POST', url: '/auth/login', payload: { phone: '+21620000003', code: '123456' } });
+    expect(again.statusCode).toBe(401);
+    expect(r.token).toBeTruthy();
+  });
+  it('GET /me without token is 401', async () => {
+    const { app } = await makeApp();
+    expect((await app.inject({ method: 'GET', url: '/me' })).statusCode).toBe(401);
+  });
+});
