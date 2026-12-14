@@ -74,6 +74,7 @@
 - **Teal in healthcare** is common. It is kept because the user fixed it. It is set apart by a very deep teal 900 ground and a single coral signal, not the usual light blue/green-and-white.
 - **IBM Plex** is a frequent tech choice. It is kept because it is one of the few families with a *designed* Arabic companion, matched in weight and rhythm, which the bilingual parity rule needs.
 - **The speech-bubble mark** risks reading as "chat app". The keyhole cut-out is what makes it E-Doctour, and it must stay visible at 16 px (checked in the logo tests).
+- **Contrast adjustments (measured):** coral 500 `#FF6B57` reaches only about 2.8:1 on off-white, so light-mode UI accents use coral 700 `#D9442F`. Coral 500 stays for the logo dot and dark mode. In dark mode the primary button is teal 100 `#D7EEEB` with teal 900 text, because teal 500 can't carry readable text on either ink colour.
 
 ## Open items
 
