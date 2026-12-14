@@ -8,8 +8,8 @@ import { Loading } from '@/components/ui';
 
 type Row = { at: string; who: string; role: string; action: string; what: string | null; decision: 'permit' | 'deny'; grantId: string | null };
 const ACTIONS: Record<string, Copy> = {
-  'record.read': { en: 'opened', fr: 'a consulté' }, 'record.append': { en: 'added to', fr: 'a ajouté à' }, 'record.prescribe': { en: 'prescribed in', fr: 'a prescrit dans' },
-  'consent.grant': { en: 'shared', fr: 'a partagé' }, 'consent.revoke': { en: 'stopped sharing', fr: 'a arrêté le partage' },
+  'record.read': { en: 'opened', fr: 'a consulté' }, 'record.append': { en: 'added to', fr: 'a ajouté à' }, 'record.prescribe': { en: 'wrote a prescription', fr: 'a rédigé une ordonnance' },
+  'consent.grant': { en: 'shared your record with a doctor', fr: 'avez partagé votre dossier avec un médecin' }, 'consent.revoke': { en: 'stopped sharing with a doctor', fr: 'avez arrêté un partage' },
   'rx.verify': { en: 'checked a prescription', fr: 'a vérifié une ordonnance' }, 'rx.dispense': { en: 'dispensed a prescription', fr: 'a délivré une ordonnance' },
 };
 
@@ -33,7 +33,9 @@ export default function AccessLog() {
           <li key={i} data-testid="access-row">
             <div>
               <strong>{r.who === 'You' ? t({ en: 'You', fr: 'Vous' }) : r.who}</strong> {t(ACTIONS[r.action] ?? { en: r.action, fr: r.action })} {what(r.what)}
-              {r.decision === 'deny' && <span className="error"> {t({ en: '(refused: no permission)', fr: '(refusé : pas d’autorisation)' })}</span>}
+              {r.decision === 'deny' && <span className="error"> {r.action.startsWith('rx.')
+                ? t({ en: '(refused: already dispensed or expired)', fr: '(refusé : déjà délivrée ou expirée)' })
+                : t({ en: '(refused: no permission)', fr: '(refusé : pas d’autorisation)' })}</span>}
               <div className="muted small">{when(r.at, lang)}</div>
             </div>
           </li>

@@ -32,7 +32,8 @@ export function ConsentCard({ req, onApprove, onDecline, busy }: { req: ConsentR
         ))}
       </div>
       {extra.length > 0 && <p className="small">{t({ en: `They will also be able to ${extra.join(' and ')} in the parts you share.`, fr: `Ce médecin pourra aussi ${extra.join(' et ')} dans les parties partagées.` })}</p>}
-      <p className="small muted">{t({ en: 'You can stop sharing at any time. Doctor key', fr: 'Vous pouvez arrêter le partage à tout moment. Clé du médecin' })}: <span className="code">{req.doctorKeys.fpr}</span></p>
+      <p className="small muted">{t({ en: 'You can stop sharing at any time.', fr: 'Vous pouvez arrêter le partage à tout moment.' })}</p>
+      <p className="small muted">{t({ en: 'Doctor key', fr: 'Clé du médecin' })} <span className="code" style={{ display: 'inline-block' }}>{req.doctorKeys.fpr}</span></p>
       <div className="row-actions">
         <Button onClick={() => onApprove(picked)} disabled={busy || picked.length === 0}>{t({ en: 'Share these', fr: 'Partager' })}</Button>
         <Button variant="secondary" onClick={onDecline} disabled={busy}>{t({ en: 'Decline', fr: 'Refuser' })}</Button>
