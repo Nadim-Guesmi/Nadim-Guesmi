@@ -37,6 +37,9 @@ export async function insertEntry(t: Db, u: User, pid: string, b: EntryBody, gra
        VALUES ($1,$2,$3,$4,$5,1,$6) ON CONFLICT DO NOTHING RETURNING 1`, [b.entryId, pid, b.category, b.resourceType, b.effectiveDate, now]);
     if (!ins.rows.length) throw new HttpError(409, 'version_conflict');
   } else {
+    // Only the original author amends an entry (spec §6.5); others add their own entries.
+    const first = (await t.query<{ author_id: string }>('SELECT author_id FROM entry_version WHERE entry_id=$1 AND version=1', [b.entryId])).rows[0];
+    if (first && first.author_id !== u.userId) throw new HttpError(403, 'not_author');
     const up = await t.query('UPDATE record_entry SET current_version=$1 WHERE entry_id=$2 AND patient_id=$3 AND category_label=$4 AND current_version=$5 RETURNING 1',
       [b.version, b.entryId, pid, b.category, b.version - 1]);
     if (!up.rows.length) throw new HttpError(409, 'version_conflict');

@@ -149,9 +149,11 @@ describe('consent, envelopes, encrypted records, policy', () => {
 
   it('doctor with append grant can add a new version; versions are append-only', async () => {
     const s = await setup();
-    const entryId = await s.patientEntry('LAB', { v: 1 });
     await s.grant(['LAB']);
     const ck = s.ck('LAB');
+    const entryId = 'ent_doc_lab1';
+    const e1 = encryptEntry({ v: 1 }, { entryId, version: 1, patientId: s.pid, category: 'LAB' }, ck);
+    expect((await s.app.inject({ method: 'POST', url: `/patients/${s.pid}/entries`, headers: auth(s.doc.token), payload: { entryId, version: 1, category: 'LAB', resourceType: 'Observation', effectiveDate: '2026-12-01', ...e1, keyEpoch: 1, authorSig: signEntry({ entryId, version: 1, patientId: s.pid, label: 'LAB', ciphertext: e1.ciphertext, nonce: e1.nonce }, s.doc.keys) } })).statusCode).toBe(200);
     const enc = encryptEntry({ v: 2 }, { entryId, version: 2, patientId: s.pid, category: 'LAB' }, ck);
     const body = { entryId, version: 2, category: 'LAB', resourceType: 'Observation', effectiveDate: '2026-12-01', ...enc, keyEpoch: 1, authorSig: signEntry({ entryId, version: 2, patientId: s.pid, label: 'LAB', ciphertext: enc.ciphertext, nonce: enc.nonce }, s.doc.keys) };
     expect((await s.app.inject({ method: 'POST', url: `/patients/${s.pid}/entries`, headers: auth(s.doc.token), payload: body })).statusCode).toBe(200);
@@ -185,5 +187,16 @@ describe('consent, envelopes, encrypted records, policy', () => {
     expect(row.who).toMatch(/Haddad/);
     expect(row.grantId).toBe(g.grantId);
     expect((await s.app.inject({ method: 'GET', url: `/patients/${s.pid}/access-log`, headers: auth(s.doc.token) })).statusCode).toBe(403);
+  });
+
+  it('a grantee cannot write a new version of an entry someone else wrote', async () => {
+    const s = await setup();
+    const entryId = await s.patientEntry('LAB', { allergy: 'none' });
+    await s.grant(['LAB']);
+    const enc = encryptEntry({ replaced: true }, { entryId, version: 2, patientId: s.pid, category: 'LAB' }, s.ck('LAB'));
+    const body = { entryId, version: 2, category: 'LAB', resourceType: 'Observation', effectiveDate: '2026-12-01', ...enc, keyEpoch: 1, authorSig: signEntry({ entryId, version: 2, patientId: s.pid, label: 'LAB', ciphertext: enc.ciphertext, nonce: enc.nonce }, s.doc.keys) };
+    const r = await s.app.inject({ method: 'POST', url: `/patients/${s.pid}/entries`, headers: auth(s.doc.token), payload: body });
+    expect(r.statusCode).toBe(403);
+    expect(r.json().error).toBe('not_author');
   });
 });

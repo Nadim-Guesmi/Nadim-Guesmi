@@ -2,7 +2,7 @@
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { generateIdentity, ready } from '@edoctour/crypto';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { loadIdentity, saveIdentity } from '@/lib/keystore';
 import { setSession, homeFor, type Role } from '@/lib/session';
 import { useT } from '@/lib/i18n';
@@ -36,13 +36,19 @@ function Login() {
       let keys = await loadIdentity(me.userId);
       if (!keys && me.role !== 'patient') {
         // First sign-in on this device (simulated verification: doctors are seeded as verified). Register this device's keys.
-        keys = generateIdentity();
-        await api('/me/keys', { token, body: { signPublic: keys.signPublic, boxPublic: keys.boxPublic } });
-        await saveIdentity(me.userId, keys);
-        me = await api<Me>('/me', { token });
+        const fresh = generateIdentity();
+        try {
+          await api('/me/keys', { token, body: { signPublic: fresh.signPublic, boxPublic: fresh.boxPublic } });
+          await saveIdentity(me.userId, fresh);
+          keys = fresh;
+          me = await api<Me>('/me', { token });
+        } catch (e) {
+          if (!(e instanceof ApiError && e.code === 'keys_already_registered')) throw e;
+          // Keys already exist on another device: replacing them would break past signatures and shared records.
+        }
       }
       if (!keys) {
-        setError(t({ en: 'This device does not hold your keys, so your record cannot be opened here. Use the device where you created it. (Recovery is coming.)', fr: 'Cet appareil ne contient pas vos clés : votre dossier ne peut pas être ouvert ici. Utilisez l’appareil où vous l’avez créé.' }));
+        setError(me.role !== 'patient' ? t({ en: 'Your signing keys are on another device. Sign in there: moving keys to a new device is not available yet.', fr: 'Vos clés de signature sont sur un autre appareil. Connectez-vous depuis celui-ci : le transfert de clés n’est pas encore disponible.' }) : t({ en: 'This device does not hold your keys, so your record cannot be opened here. Use the device where you created it. (Recovery is coming.)', fr: 'Cet appareil ne contient pas vos clés : votre dossier ne peut pas être ouvert ici. Utilisez l’appareil où vous l’avez créé.' }));
         return;
       }
       setSession({ token, userId: me.userId, role: me.role, name: me.displayName, patientId: me.patientId, practitionerId: me.practitionerId });

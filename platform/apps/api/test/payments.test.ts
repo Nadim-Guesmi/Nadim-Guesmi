@@ -86,4 +86,58 @@ describe('payments', () => {
     expect(await balance(c.db, 'platform_revenue:commission')).toBe(-6000);
     expect(await balance(c.db, `patient_prepaid:${c.pat.patientId}`)).toBe(0);
   });
+
+  describe('final review fixes', () => {
+    const verify = (c: Awaited<ReturnType<typeof heldBooking>>) =>
+      c.app.inject({ method: 'POST', url: `/payments/intents/${c.intent.intentId}/verify`, headers: auth(c.pat.token) });
+
+    it('concurrent verify inside the hold confirms once and never refunds', async () => {
+      const c = await heldBooking();
+      c.app.payProviders.FLOUCI.approve(c.intent.providerRef);
+      const rs = await Promise.all([verify(c), verify(c), verify(c)]);
+      expect(rs.map((r) => r.json().status)).toEqual(['succeeded', 'succeeded', 'succeeded']);
+      expect(await status(c)).toBe('confirmed');
+      expect(c.app.payProviders.FLOUCI.refunds.size).toBe(0);
+      expect(await balance(c.db, `patient_prepaid:${c.pat.patientId}`)).toBe(-c.fee);
+    });
+
+    it('concurrent verify after the hold expired refunds exactly the fee once', async () => {
+      const c = await heldBooking();
+      c.clock.advance(10 * 60_000 + 1000);
+      c.app.payProviders.FLOUCI.approve(c.intent.providerRef);
+      const rs = await Promise.all([verify(c), verify(c)]);
+      expect(rs.map((r) => r.json().status)).toEqual(['refunded', 'refunded']);
+      expect(c.app.payProviders.FLOUCI.refunds.get(c.intent.providerRef)).toBe(c.fee);
+      expect(await balance(c.db, `refunds_payable:${c.pat.patientId}`)).toBe(-c.fee);
+    });
+
+    it('verify racing the webhook settles once', async () => {
+      const c = await heldBooking();
+      c.app.payProviders.FLOUCI.approve(c.intent.providerRef);
+      const body = { event: 'payment.succeeded', ref: c.intent.providerRef };
+      await Promise.all([verify(c), c.app.inject({ method: 'POST', url: '/payments/webhooks/FLOUCI', headers: { 'x-sim-signature': sign(body, 'FLOUCI') }, payload: body })]);
+      expect(await status(c)).toBe('confirmed');
+      expect(c.app.payProviders.FLOUCI.refunds.size).toBe(0);
+    });
+
+    it('a webhook that arrives while the provider still says pending is processed on retry', async () => {
+      const c = await heldBooking();
+      const body = { event: 'payment.succeeded', ref: c.intent.providerRef };
+      const send = () => c.app.inject({ method: 'POST', url: '/payments/webhooks/FLOUCI', headers: { 'x-sim-signature': sign(body, 'FLOUCI') }, payload: body });
+      expect((await send()).statusCode).toBe(200); // provider not settled yet: nothing to do
+      c.app.payProviders.FLOUCI.approve(c.intent.providerRef);
+      expect((await send()).statusCode).toBe(200); // the retry must not be swallowed as a duplicate
+      expect(await status(c)).toBe('confirmed');
+    });
+
+    it('a confirmed paid booking cannot be cancelled without a refund flow', async () => {
+      const c = await heldBooking();
+      c.app.payProviders.FLOUCI.approve(c.intent.providerRef);
+      await verify(c);
+      const r = await c.app.inject({ method: 'POST', url: `/bookings/${c.hold.appointmentId}/cancel`, headers: auth(c.pat.token) });
+      expect(r.statusCode).toBe(409);
+      expect(r.json().error).toBe('refund_required');
+      expect(await status(c)).toBe('confirmed');
+    });
+  });
 });

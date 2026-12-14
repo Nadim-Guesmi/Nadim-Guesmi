@@ -16,6 +16,7 @@ export class SimulatedProvider implements PaymentProvider {
   readonly simulated = true;
   private payments = new Map<string, { amount: number; status: ProviderStatus }>();
   readonly refunds = new Map<string, number>();
+  private refundKeys = new Set<string>();
   constructor(readonly id: ProviderId, private webOrigin: string) {}
 
   async createPayment(req: CreatePayment) {
@@ -24,7 +25,12 @@ export class SimulatedProvider implements PaymentProvider {
     return { providerRef, redirectUrl: `${this.webOrigin}/pay/sim/${this.id}/${providerRef}?intent=${req.intentId}` };
   }
   async verifyPayment(ref: string) { return this.payments.get(ref)?.status ?? 'FAILED'; }
-  async refund(ref: string, amount: number) { this.refunds.set(ref, (this.refunds.get(ref) ?? 0) + amount); return { ok: true }; }
+  async refund(ref: string, amount: number, idemKey: string) {
+    if (this.refundKeys.has(idemKey)) return { ok: true };
+    this.refundKeys.add(idemKey);
+    this.refunds.set(ref, (this.refunds.get(ref) ?? 0) + amount);
+    return { ok: true };
+  }
   parseWebhook(headers: Record<string, string | string[] | undefined>, body: unknown): WebhookEvent {
     const expected = createHmac('sha256', SIM_SECRETS[this.id]).update(canonicalJson(body)).digest();
     const given = Buffer.from(String(headers['x-sim-signature'] ?? ''), 'hex');

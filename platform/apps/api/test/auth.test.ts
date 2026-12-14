@@ -39,3 +39,17 @@ describe('cors', () => {
     expect(String(r.headers['access-control-allow-methods'])).toContain('PUT');
   });
 });
+
+describe('device keys', () => {
+  it('registered keys cannot be silently replaced', async () => {
+    const { makeApp, loginDoctor, auth } = await import('./helpers');
+    const { generateIdentity } = await import('@edoctour/crypto');
+    const { app } = await makeApp({ seed: true });
+    const d = await loginDoctor(app, '+21650000001');
+    const other = generateIdentity();
+    const r = await app.inject({ method: 'POST', url: '/me/keys', headers: auth(d.token), payload: { signPublic: other.signPublic, boxPublic: other.boxPublic } });
+    expect(r.statusCode).toBe(409);
+    expect(r.json().error).toBe('keys_already_registered');
+    expect((await app.inject({ method: 'GET', url: '/me', headers: auth(d.token) })).json().signPublic).toBe(d.keys.signPublic);
+  });
+});

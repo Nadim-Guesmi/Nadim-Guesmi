@@ -94,6 +94,8 @@ registerModule((app, db, clock: Clock) => {
     const u = requireUser(req, 'patient');
     const a = await getAppointment(db, req.params.id);
     if (!a || a.patientId !== u.patientId) throw new HttpError(404, 'not_found');
+    // A paid, confirmed consultation is cancelled through the refund flow (spec §8.7), not here.
+    if (a.status === 'confirmed' && a.feeMillimes > 0) throw new HttpError(409, 'refund_required');
     await db.tx(async (t) => {
       await t.query("UPDATE appointment SET status='cancelled' WHERE appointment_id=$1", [a.appointmentId]);
       await t.query("UPDATE slot SET status='open', held_by=NULL, hold_expires_at=NULL WHERE slot_id=$1 AND held_by=$2", [a.slotId, a.appointmentId]);

@@ -124,6 +124,12 @@ test('patient books and pays, shares with a doctor, gets a prescription a pharma
   await pharm2.waitForSelector('[data-testid=rx-status] >> text=Already dispensed');
   await shot(pharm2, 'pharmacy');
 
+  // The patient holds the prescription code in their own (encrypted) record, so it can be dispensed after the visit.
+  await patient.goto(`${WEB}/record`);
+  await patient.click('text=Show the code for the pharmacy');
+  await patient.waitForSelector('[data-testid=rx-code]');
+  assert.equal((await patient.inputValue('[data-testid=rx-code]')).trim(), qrText);
+
   // 7. The patient's access log shows the doctor's read.
   await patient.goto(`${WEB}/access-log`);
   await patient.waitForSelector('[data-testid=access-row] >> text=Dr Leila Ben Salah opened');

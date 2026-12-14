@@ -94,7 +94,12 @@ export function authRoutes(app: FastifyInstance, db: Db, clock: Clock) {
   /** Practitioners register their device keys on first login (identity proofing is simulated: seeded as verified). */
   app.post<{ Body: { signPublic: string; boxPublic: string } }>('/me/keys', async (req) => {
     const u = requireUser(req);
-    await db.query('UPDATE app_user SET sign_public=$1, box_public=$2 WHERE user_id=$3', [req.body.signPublic, req.body.boxPublic, u.userId]);
+    if (!req.body?.signPublic || !req.body?.boxPublic) throw new HttpError(400, 'missing_fields');
+    // Keys are set once. Silent re-keying would make the user's past signatures and shared envelopes unusable;
+    // device change goes through recovery / key rotation (P1).
+    const r = await db.query("UPDATE app_user SET sign_public=$1, box_public=$2 WHERE user_id=$3 AND (sign_public='' OR (sign_public=$1 AND box_public=$2)) RETURNING 1",
+      [req.body.signPublic, req.body.boxPublic, u.userId]);
+    if (!r.rows.length) throw new HttpError(409, 'keys_already_registered');
     return { ok: true };
   });
 

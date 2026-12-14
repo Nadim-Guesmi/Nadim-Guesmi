@@ -47,7 +47,9 @@ export function PrescriptionComposer({ s, me, pid, cks, allergies, onIssued }: P
       const viewKey = newViewKey(), verifySecret = newVerifySecret();
       const entryId = `ent_${rx.rxId}`;
       const h = { entryId, version: 1, patientId: pid, category: 'MED' as const };
-      const payload = { resourceType: 'MedicationRequest', ...signed };
+      const qrText = qrPayload(rx.rxId, verifySecret, viewKey);
+      // The code travels to the patient inside their encrypted record: the server never sees the view key.
+      const payload = { resourceType: 'MedicationRequest', ...signed, qr: qrText };
       let enc: { ciphertext: string; nonce: string; wrappedDek?: string; sealedDek?: string };
       if (cks.MED) enc = encryptEntry(payload, h, cks.MED);
       else {
@@ -62,7 +64,7 @@ export function PrescriptionComposer({ s, me, pid, cks, allergies, onIssued }: P
         token: s.token,
         body: { token: prescriptionToken(rx), sig: signed.sig, kid: signed.kid, entry, verifySecretHash: hashVerifySecret(verifySecret), view: sealPrescriptionView(signed, viewKey) },
       });
-      setQr(qrPayload(rx.rxId, verifySecret, viewKey));
+      setQr(qrText);
       setLines([]); setDosage('');
       onIssued();
     } catch { setError(t({ en: 'The prescription was not issued. Check that the patient shared prescriptions with you.', fr: 'L’ordonnance n’a pas été émise. Vérifiez que le patient vous a partagé ses ordonnances.' })); }
@@ -98,7 +100,7 @@ export function PrescriptionComposer({ s, me, pid, cks, allergies, onIssued }: P
       <ErrorLine error={error} />
       {qr && (
         <div style={{ marginTop: 'var(--ed-space-6)' }}>
-          <p className="ok">{t({ en: 'Signed. Give this code to the patient: any pharmacy can check it.', fr: 'Signée. Remettez ce code au patient : toute pharmacie peut le vérifier.' })}</p>
+          <p className="ok">{t({ en: 'Signed. The patient has this code in their record; any pharmacy can check it.', fr: 'Signée. Le patient retrouve ce code dans son dossier ; toute pharmacie peut le vérifier.' })}</p>
           <QrCode text={qr} label={t({ en: 'Prescription QR code', fr: 'QR code de l’ordonnance' })} />
           <label className="field">{t({ en: 'Code text', fr: 'Texte du code' })}<textarea readOnly value={qr} data-testid="qr-text" rows={3} onFocus={(e) => e.target.select()} /></label>
           <p className="small muted"><SimBadge what="TunTrust" /> {t({ en: 'Signed with your E-Doctour key; the TunTrust legal signature is pending.', fr: 'Signée avec votre clé E-Doctour ; la signature légale TunTrust est en attente.' })}</p>

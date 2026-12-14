@@ -9,7 +9,8 @@ export interface PaymentProvider {
   readonly simulated: boolean;
   createPayment(req: CreatePayment): Promise<{ providerRef: string; redirectUrl: string }>;
   verifyPayment(providerRef: string): Promise<ProviderStatus>;
-  refund(providerRef: string, amountMillimes: number): Promise<{ ok: boolean }>;
+  /** Idempotent by `idemKey`: retrying the same refund never pays out twice. */
+  refund(providerRef: string, amountMillimes: number, idemKey: string): Promise<{ ok: boolean }>;
   /** Must verify the provider's signature; throws on an invalid one. */
   parseWebhook(headers: Record<string, string | string[] | undefined>, body: unknown): WebhookEvent;
 }

@@ -2,6 +2,7 @@
 import type { OpenEntry } from '@/lib/clinical';
 import { day } from '@/lib/format';
 import { CATEGORY_NAMES, useLang, useT } from '@/lib/i18n';
+import { QrCode } from './QrCode';
 
 /** Renders one decrypted record entry. Content is only ever plaintext inside this browser. */
 export function EntryView({ e }: { e: OpenEntry }) {
@@ -15,7 +16,18 @@ export function EntryView({ e }: { e: OpenEntry }) {
   else if (!p) body = <span className="muted">{t({ en: 'No key for this part of the record on this device.', fr: 'Aucune clé pour cette partie du dossier sur cet appareil.' })}</span>;
   else if (p.kind === 'allergy') body = <>{t({ en: 'Allergy', fr: 'Allergie' })}: <strong>{p.substance}</strong>{p.text ? `. ${p.text}` : ''}</>;
   else if (p.kind === 'soap') body = <dl style={{ margin: 0 }}>{(['S', 'O', 'A', 'P'] as const).map((k) => p[k] ? <div key={k}><dt style={{ display: 'inline', fontWeight: 600 }}>{k}: </dt><dd style={{ display: 'inline', margin: 0 }}>{p[k]}</dd></div> : null)}</dl>;
-  else if (p.rx) body = <>{t({ en: 'Prescription', fr: 'Ordonnance' })}: {p.rx.lines.map((l: any) => `${l.dci} ${l.strength}, ${l.dosage}, ${l.durationDays} ${t({ en: 'days', fr: 'jours' })}`).join('; ')}</>;
+  else if (p.rx) body = (
+    <>
+      {t({ en: 'Prescription', fr: 'Ordonnance' })}: {p.rx.lines.map((l: any) => `${l.dci} ${l.strength}, ${l.dosage}, ${l.durationDays} ${t({ en: 'days', fr: 'jours' })}`).join('; ')}
+      {typeof p.qr === 'string' && (
+        <details style={{ marginTop: 'var(--ed-space-2)' }}>
+          <summary>{t({ en: 'Show the code for the pharmacy', fr: 'Afficher le code pour la pharmacie' })}</summary>
+          <QrCode text={p.qr} label={t({ en: 'Prescription QR code', fr: 'QR code de l’ordonnance' })} />
+          <textarea readOnly value={p.qr} rows={3} data-testid="rx-code" aria-label={t({ en: 'Code text', fr: 'Texte du code' })} onFocus={(e) => e.target.select()} />
+        </details>
+      )}
+    </>
+  );
   else body = <>{p.text ?? JSON.stringify(p)}</>;
   return (
     <li data-testid="entry">
