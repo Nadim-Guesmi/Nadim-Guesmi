@@ -1,3 +1,5 @@
+// E-Doctour schema, inlined as a module so bundlers (Next.js on Vercel) ship it with the code.
+export const SCHEMA_SQL = String.raw`
 -- E-Doctour MVP schema (subset of spec §6.3, plus payments and ledger). Clinical content is ciphertext only.
 CREATE TABLE IF NOT EXISTS app_user (
   user_id TEXT PRIMARY KEY, phone TEXT UNIQUE NOT NULL, role TEXT NOT NULL CHECK (role IN ('patient','practitioner','pharmacist')),
@@ -66,3 +68,4 @@ DROP TRIGGER IF EXISTS audit_append_only ON audit_event;
 CREATE TRIGGER audit_append_only BEFORE UPDATE OR DELETE ON audit_event FOR EACH ROW EXECUTE FUNCTION reject_mutation();
 DROP TRIGGER IF EXISTS entry_version_append_only ON entry_version;
 CREATE TRIGGER entry_version_append_only BEFORE UPDATE OR DELETE ON entry_version FOR EACH ROW EXECUTE FUNCTION reject_mutation();
+`;

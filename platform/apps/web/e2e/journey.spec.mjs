@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const platform = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 const WEB = 'http://localhost:3100';
-const API = 'http://localhost:4100';
+const API = `${WEB}/api`; // the API runs inside the web app, as on Vercel
 let servers, browser;
 // Set E2E_SHOTS=<dir> to save a screenshot of each key screen for review.
 const shot = (page, name) => (process.env.E2E_SHOTS ? page.screenshot({ path: join(process.env.E2E_SHOTS, `${name}.png`), fullPage: true }) : null);

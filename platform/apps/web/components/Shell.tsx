@@ -26,6 +26,12 @@ export function Shell({ children }: { children: ReactNode }) {
   const t = useT();
   return (
     <>
+      <p className="demo-banner" role="note">
+        {t({
+          en: 'Public demo with sample data. It resets without notice. Do not enter real health information or your real phone number.',
+          fr: 'Démo publique avec des données fictives, réinitialisée sans préavis. N’entrez ni données de santé réelles ni votre vrai numéro.',
+        })}
+      </p>
       <header className="shell-header">
         <div className="shell-bar">
           <Logo />

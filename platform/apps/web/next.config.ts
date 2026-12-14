@@ -5,7 +5,9 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 
 const config: NextConfig = {
-  transpilePackages: ['@edoctour/crypto'],
+  transpilePackages: ['@edoctour/crypto', '@edoctour/api'],
+  // PGlite loads its WebAssembly and data files from its own package directory at runtime.
+  serverExternalPackages: ['@electric-sql/pglite'],
   turbopack: { root },
   outputFileTracingRoot: root,
   poweredByHeader: false,

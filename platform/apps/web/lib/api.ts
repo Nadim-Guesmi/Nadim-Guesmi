@@ -1,4 +1,5 @@
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4100';
+/** Same-origin `/api` by default (the API runs inside this Next.js app); set NEXT_PUBLIC_API_URL to use a separate API server. */
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? '/api';
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message?: string) { super(message ?? code); }

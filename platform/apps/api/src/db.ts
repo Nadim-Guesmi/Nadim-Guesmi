@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import pg from 'pg';
+import { SCHEMA_SQL } from './schema';
 
 export interface Db {
   query<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<{ rows: T[] }>;
@@ -55,5 +55,5 @@ export async function createDb(url?: string): Promise<Db> {
 }
 
 export async function migrate(db: Db): Promise<void> {
-  await db.exec(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
+  await db.exec(SCHEMA_SQL);
 }

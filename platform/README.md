@@ -25,8 +25,8 @@ A working vertical slice of the [functional specification](../docs/e-doctour/FUN
 cd platform
 npm install
 npm run build        # builds the web app
-npm run dev:e2e      # API on :4100 (in-memory, seeded) + web on :3100
-# or: npm run dev    # same with `next dev`
+npm run dev:e2e      # web on :3100 with the API inside it at /api (in-memory PGlite, seeded)
+# or: npm run dev    # same with `next dev`;  add --split to run the API as its own process on :4100
 ```
 
 Open http://localhost:3100.
@@ -46,7 +46,15 @@ npm run e2e         # builds, starts both servers, drives three browsers through
 E2E_SHOTS=/tmp/shots npm run e2e   # also saves screenshots of the key screens
 ```
 
-Ports 3100 and 4100 must be free before `npm run e2e`.
+Port 3100 must be free before `npm run e2e`.
+
+## Deploy (Vercel)
+
+One Vercel project, root directory `platform/apps/web` (framework Next.js). The API is served by the same app at `/api` (`app/api/[...path]/route.ts`).
+
+- Without `DATABASE_URL`, it runs on in-memory PGlite: a public demo whose data resets whenever the server instance restarts. A banner says so.
+- For persistent data, set `DATABASE_URL` to a Postgres URL (for example Neon from the Vercel Marketplace).
+- Before any real use, gate the simulated SMS code: the API returns it to the browser.
 
 ## What the server can and cannot see
 

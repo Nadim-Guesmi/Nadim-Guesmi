@@ -80,3 +80,4 @@ textarea { min-height: 6rem; resize: vertical; }
   .aside { text-align: start; }
   .hero h1 { font-size: var(--ed-size-2xl); }
 }
+.demo-banner { margin: 0; padding: var(--ed-space-2) var(--ed-space-4); background: var(--ed-color-ink); color: var(--ed-color-bg); font-size: var(--ed-size-xs); text-align: center; max-width: none; }
