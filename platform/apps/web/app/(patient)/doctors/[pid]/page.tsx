@@ -32,6 +32,9 @@ export default function DoctorBooking() {
     const from = new Date().toISOString(), to = new Date(Date.now() + 15 * 86_400_000).toISOString();
     const l = await api<Slot[]>(`/practitioners/${pid}/slots?from=${from}&to=${to}`);
     setSlots(l);
+    // Arriving from the directory's "next time" button: that time is already chosen.
+    const wanted = l.find((x) => x.slotId === new URLSearchParams(window.location.search).get('slot'));
+    if (wanted) { setDay(localDate(wanted.startsAt)); setSlot((cur) => cur ?? wanted); return; }
     setDay((d) => d && l.some((x) => localDate(x.startsAt) === d) ? d : l[0] ? localDate(l[0].startsAt) : null);
   }
   useEffect(() => {
@@ -56,7 +59,7 @@ export default function DoctorBooking() {
   async function holdSlot() {
     if (!slot) return;
     setBusy(true); setError(null);
-    try { setHold(await api<Hold>('/bookings/hold', { token: s!.token, body: { slotId: slot.slotId } })); }
+    try { setHold(await api<Hold>('/bookings/hold', { token: s!.token, body: { slotId: slot.slotId } })); setTimeout(() => document.querySelector('.sheet')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }
     catch (e) {
       if (e instanceof ApiError && e.code === 'slot_taken') { setError(t({ ar: 'حُجز هذا الموعد قبل لحظة. اختر وقتًا آخر.', fr: 'Ce créneau vient d’être réservé. Choisissez une autre heure.' })); setSlot(null); await loadSlots(); }
       else setError(t({ ar: 'تعذّر حجز الموعد. حاول مرة أخرى.', fr: 'Le créneau n’a pas pu être réservé. Réessayez.' }));
@@ -166,6 +169,15 @@ export default function DoctorBooking() {
           </div>
         </aside>
       </div>
+      {!hold && (
+        <div className="book-bar" aria-hidden={!slot}>
+          <div className="what">
+            {slot ? <><b>{time(slot.startsAt, lang)}</b>{dayLabel(slot.startsAt, lang)}</> : t({ ar: 'اختر ساعة للحجز', fr: 'Choisissez une heure' })}
+          </div>
+          {s === null ? <LinkButton href={`/login?next=${encodeURIComponent(`/doctors/${pid}`)}`}>{t({ ar: 'ادخل لتحجز', fr: 'Se connecter' })}</LinkButton>
+            : patient && <Button onClick={holdSlot} disabled={busy || !slot}>{doc.feeMillimes ? t({ ar: 'احجز', fr: 'Réserver' }) : t({ ar: 'أكّد', fr: 'Confirmer' })}</Button>}
+        </div>
+      )}
     </main>
   );
 }

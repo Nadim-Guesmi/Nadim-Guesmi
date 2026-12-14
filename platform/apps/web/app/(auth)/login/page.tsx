@@ -9,6 +9,7 @@ import { setSession, homeFor, type Role } from '@/lib/session';
 import { useT } from '@/lib/i18n';
 import { ErrorLine, SimBadge } from '@/components/ui';
 import { CodeStep, PhoneField, requestCode, usePhoneCode } from '@/components/PhoneCode';
+import { AuthFrame } from '@/components/AuthFrame';
 import { Icon } from '@/components/Icon';
 
 type Me = { userId: string; role: Role; displayName: string; patientId?: string; practitionerId?: string; signPublic: string };
@@ -61,8 +62,8 @@ function Login() {
 
   const doctor = params.get('as') === 'practitioner';
   return (
-    <main className="auth">
-      <div className="sheet">
+    <AuthFrame promise={doctor ? { ar: 'جدولك واستشاراتك ووصفاتك، في مكان واحد.', fr: 'Votre agenda, vos consultations et vos ordonnances, au même endroit.' } : undefined}>
+      <div>
         <h1>{doctor ? t({ ar: 'دخول الأطباء', fr: 'Connexion médecin' }) : t({ ar: 'الدخول إلى ملفك', fr: 'Accéder à votre dossier' })}</h1>
         <p className="keynote"><Icon name="key" size={18} />{t({ ar: 'يُفتح ملفك بالمفاتيح المحفوظة على هذا الجهاز. لا كلمة سر لتتذكرها.', fr: 'Votre dossier s’ouvre avec les clés gardées sur cet appareil. Aucun mot de passe à retenir.' })}</p>
         <PhoneField st={st} />
@@ -76,7 +77,7 @@ function Login() {
         )}
       </div>
       <p className="auth-switch">{t({ ar: 'ليس لديك حساب؟', fr: 'Pas encore de compte ?' })} <Link href={doctor ? '/signup?role=practitioner' : '/signup'}>{t({ ar: 'أنشئ حسابًا', fr: 'Créer un compte' })}</Link></p>
-    </main>
+    </AuthFrame>
   );
 }
 export default function Page() { return <Suspense><Login /></Suspense>; }

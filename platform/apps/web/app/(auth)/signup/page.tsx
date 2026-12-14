@@ -11,6 +11,7 @@ import { useT, type Copy } from '@/lib/i18n';
 import { GOVERNORATES, SECTORS, SPECIALTIES } from '@/lib/directory';
 import { ErrorLine, Notice, SimBadge } from '@/components/ui';
 import { CodeStep, PhoneField, requestCode, usePhoneCode } from '@/components/PhoneCode';
+import { AuthFrame } from '@/components/AuthFrame';
 import { Icon, type IconName } from '@/components/Icon';
 
 const ROLES: { role: Role; icon: IconName; label: Copy }[] = [
@@ -63,10 +64,15 @@ function Signup() {
     } finally { setBusy(false); }
   }
 
+  const PROMISE = {
+    patient: { ar: 'ملفك الطبي، بمفتاحك أنت.', fr: 'Votre dossier médical, avec votre propre clé.' },
+    practitioner: { ar: 'استقبل مرضاك عن بعد، بملف يشاركونه معك.', fr: 'Recevez vos patients à distance, avec le dossier qu’ils vous partagent.' },
+    pharmacist: { ar: 'تحقّق من كل وصفة قبل صرفها.', fr: 'Vérifiez chaque ordonnance avant de la délivrer.' },
+  };
   const title = { patient: { ar: 'أنشئ ملفك الطبي', fr: 'Créez votre dossier médical' }, practitioner: { ar: 'سجّل كطبيب', fr: 'Inscription médecin' }, pharmacist: { ar: 'سجّل صيدليتك', fr: 'Inscrire votre pharmacie' } }[role];
   return (
-    <main className="auth">
-      <div className="sheet">
+    <AuthFrame promise={PROMISE[role]}>
+      <div>
         <nav className="role-tabs" aria-label={t({ ar: 'نوع الحساب', fr: 'Type de compte' })}>
           {ROLES.map((r) => (
             <Link key={r.role} href={r.role === 'patient' ? '/signup' : `/signup?role=${r.role}`} aria-current={r.role === role ? 'page' : undefined}>
@@ -126,7 +132,7 @@ function Signup() {
         <ErrorLine error={error} />
       </div>
       <p className="auth-switch">{t({ ar: 'لديك حساب؟', fr: 'Déjà un compte ?' })} <Link href={role === 'practitioner' ? '/login?as=practitioner' : '/login'}>{t({ ar: 'ادخل', fr: 'Se connecter' })}</Link></p>
-    </main>
+    </AuthFrame>
   );
 }
 

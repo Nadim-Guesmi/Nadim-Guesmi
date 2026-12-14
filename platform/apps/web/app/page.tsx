@@ -1,6 +1,7 @@
 'use client';
 import { HeroConsent } from '@/components/HeroConsent';
 import { Icon } from '@/components/Icon';
+import { Keyhole } from '@/components/Logo';
 import { LinkButton } from '@/components/ui';
 import { useT } from '@/lib/i18n';
 import { useSession, homeFor } from '@/lib/session';
@@ -11,6 +12,7 @@ export default function Home() {
   return (
     <main>
       <section className="hero">
+        <Keyhole />
         <div className="hero-inner">
           <div>
             <h1>{t({ ar: 'ملفك الطبي بين يديك.', fr: 'Votre dossier médical, entre vos mains.' })}</h1>

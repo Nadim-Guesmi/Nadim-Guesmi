@@ -24,3 +24,13 @@ export function Logo({ href = '/', tone = 'onDark' }: { href?: string; tone?: 'b
     </Link>
   );
 }
+
+/** The logo's keyhole drawn large: the one graphic device, used cropped and teal on teal. */
+export function Keyhole({ className = '' }: { className?: string }) {
+  return (
+    <svg className={`keyhole ${className}`} viewBox="0 0 200 260" aria-hidden="true" focusable="false">
+      <circle cx="100" cy="78" r="70" fill="currentColor" />
+      <path d="M62 112 H138 L168 256 H32 Z" fill="currentColor" />
+    </svg>
+  );
+}

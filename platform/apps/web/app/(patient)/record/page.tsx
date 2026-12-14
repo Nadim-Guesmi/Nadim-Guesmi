@@ -8,6 +8,7 @@ import { CATEGORY_NAMES, useT, type Copy } from '@/lib/i18n';
 import { EntryView } from '@/components/EntryView';
 import { Button, Empty, ErrorLine, LinkButton, Loading, Notice, PageHead } from '@/components/ui';
 import { Icon } from '@/components/Icon';
+import { Keyhole } from '@/components/Logo';
 
 type Kind = 'allergy' | 'lab' | 'note' | 'mh';
 const KINDS: { kind: Kind; cat: Category; label: Copy; type: string }[] = [
@@ -66,7 +67,17 @@ export default function Record() {
       <PageHead title={t({ ar: 'ملفي الطبي', fr: 'Mon dossier médical' })}
         lede={t({ ar: 'مشفّر على هذا الجهاز. لا يقرؤه إلا أنت والأطباء الذين تختارهم.', fr: 'Chiffré sur cet appareil. Seuls vous et les médecins que vous choisissez pouvez le lire.' })}
         action={<LinkButton href="/consent" variant="secondary" icon="key">{t({ ar: 'من يستطيع رؤيته', fr: 'Qui peut le voir' })}</LinkButton>} />
-      {welcome && <Notice tone="ok" icon="key">{t({ ar: 'أُنشئ ملفك ومفاتيحك على هذا الجهاز. ابدأ بإضافة ما يجب أن يعرفه أطباؤك، كالحساسية، ثم احجز موعدًا.', fr: 'Votre dossier et vos clés ont été créés sur cet appareil. Ajoutez ce que vos médecins doivent savoir, comme une allergie, puis prenez rendez-vous.' })}</Notice>}
+      {(welcome || entries?.length === 0) && (
+        <section className="first-steps" aria-label={t({ ar: 'أولى الخطوات', fr: 'Premiers pas' })}>
+          <Keyhole />
+          <h2>{welcome ? t({ ar: 'ملفك جاهز، ومفاتيحه على هذا الجهاز.', fr: 'Votre dossier est prêt, ses clés sont sur cet appareil.' }) : t({ ar: 'ابدأ ملفك', fr: 'Commencez votre dossier' })}</h2>
+          <ol>
+            <li>{t({ ar: 'أضف ما يجب أن يعرفه كل طبيب: حساسية، مرض مزمن.', fr: 'Ajoutez ce que tout médecin doit savoir : une allergie, une maladie chronique.' })}</li>
+            <li><a href="/directory">{t({ ar: 'احجز استشارة مع طبيب', fr: 'Prenez rendez-vous avec un médecin' })}</a></li>
+            <li>{t({ ar: 'حين يطلب الاطلاع، اختر ما تشاركه ولأيّ مدة.', fr: 'Quand il demande l’accès, choisissez quoi partager et combien de temps.' })}</li>
+          </ol>
+        </section>
+      )}
       <ErrorLine error={error} />
       <div className="split">
         <section aria-label={t({ ar: 'السجل', fr: 'Chronologie' })}>

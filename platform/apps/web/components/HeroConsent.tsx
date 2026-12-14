@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useT, CATEGORY_NAMES, type Copy } from '@/lib/i18n';
 import { Icon } from './Icon';
 import { Avatar } from './ui';
@@ -18,7 +18,14 @@ const DAYS = [30, 90] as const;
  */
 export function HeroConsent() {
   const t = useT();
-  const [on, setOn] = useState<Record<string, boolean>>({ LAB: true, MED: true });
+  const [on, setOn] = useState<Record<string, boolean>>({ LAB: false, MED: false });
+  // The page's one orchestrated moment: the request unlocks itself, chip by chip, once.
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setOn({ LAB: true, MED: true }); return; }
+    const a = setTimeout(() => setOn((o) => ({ ...o, LAB: true })), 900);
+    const b = setTimeout(() => setOn((o) => ({ ...o, MED: true })), 1500);
+    return () => { clearTimeout(a); clearTimeout(b); };
+  }, []);
   const [days, setDays] = useState<(typeof DAYS)[number]>(90);
   const chip = (c: (typeof ASKED)[number]) => (
     <button type="button" className="chip" aria-pressed={on[c]} onClick={() => setOn({ ...on, [c]: !on[c] })}>

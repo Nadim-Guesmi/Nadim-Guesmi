@@ -46,7 +46,7 @@ export function Notice({ children, tone = 'info', icon }: { children: ReactNode;
 
 export function Loading() {
   const t = useT();
-  return <p className="loading" aria-live="polite"><span className="spinner" aria-hidden="true" />{t({ ar: 'جارٍ التحميل…', fr: 'Chargement…' })}</p>;
+  return <div className="skeleton" role="status" aria-live="polite"><span /><span /><span /><b className="sr-only">{t({ ar: 'جارٍ التحميل…', fr: 'Chargement…' })}</b></div>;
 }
 
 export function Empty({ icon, title, children, action }: { icon: IconName; title: ReactNode; children?: ReactNode; action?: ReactNode }) {
