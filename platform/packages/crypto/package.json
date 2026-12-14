@@ -1,0 +1,10 @@
+{
+  "name": "@edoctour/crypto",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": { "libsodium-wrappers-sumo": "0.7.15" },
+  "devDependencies": { "@types/libsodium-wrappers-sumo": "0.7.8" }
+}

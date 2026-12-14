@@ -1,0 +1,14 @@
+{
+  "name": "edoctour-platform",
+  "private": true,
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -b packages/crypto apps/api"
+  },
+  "devDependencies": {
+    "typescript": "5.7.3",
+    "vitest": "3.2.4",
+    "@types/node": "22.15.30"
+  }
+}
