@@ -2,3 +2,5 @@
 import './directory';
 import './booking';
 import './payments/orchestrator';
+import './consent';
+import './records';

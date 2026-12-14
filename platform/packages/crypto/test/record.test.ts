@@ -33,3 +33,15 @@ describe('record', () => {
     expect(storageLabel('LAB')).toBe('LAB');
   });
 });
+
+import { signEntry, verifyEntrySig, generateIdentity as genId2 } from '../src';
+describe('entry author signature', () => {
+  it('binds header and ciphertext; any change breaks it', () => {
+    const a = genId2();
+    const e = { entryId: 'ent_1', version: 1, patientId: 'pat_1', label: 'LAB', ciphertext: 'abc', nonce: 'n' };
+    const sig = signEntry(e, a);
+    expect(verifyEntrySig(e, sig, a.signPublic)).toBe(true);
+    expect(verifyEntrySig({ ...e, ciphertext: 'abd' }, sig, a.signPublic)).toBe(false);
+    expect(verifyEntrySig({ ...e, version: 2 }, sig, a.signPublic)).toBe(false);
+  });
+});

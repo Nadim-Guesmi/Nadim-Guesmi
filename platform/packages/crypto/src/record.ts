@@ -1,5 +1,6 @@
 import { sodium, toB64, fromB64, utf8, fromUtf8, CryptoError } from './sodium';
-import { seal, openSealed, type IdentityKeys } from './keys';
+import { seal, openSealed, signDetached, verifyDetached, type IdentityKeys } from './keys';
+import { canonicalJson } from './canonical';
 
 export type Category = 'GEN' | 'MED' | 'LAB' | 'NOTE' | 'MH' | 'SRH';
 export const CATEGORIES: Category[] = ['GEN', 'MED', 'LAB', 'NOTE', 'MH', 'SRH'];
@@ -74,3 +75,10 @@ export function decryptPatientEntry(e: DropBoxEntry, h: EntryHeader, patient: Id
 /** Wrap a category key to a recipient's X25519 public key (grant envelope). */
 export const wrapCategoryKeyFor = (ck: string, boxPublic: string): string => seal(fromB64(ck), boxPublic);
 export const openCategoryKey = (env: string, keys: IdentityKeys): string => toB64(openSealed(env, keys.boxPublic, keys.boxSecret));
+
+/** What an entry's author signs: the stored header plus the ciphertext, so the server cannot swap or re-label entries. */
+export type EntrySigBody = { entryId: string; version: number; patientId: string; label: string; ciphertext: string; nonce: string };
+const entrySigMsg = (e: EntrySigBody) =>
+  canonicalJson({ type: 'edoctour.entry/v1', entryId: e.entryId, version: e.version, patientId: e.patientId, label: e.label, ciphertext: e.ciphertext, nonce: e.nonce });
+export const signEntry = (e: EntrySigBody, author: IdentityKeys): string => signDetached(entrySigMsg(e), author.signSecret);
+export const verifyEntrySig = (e: EntrySigBody, sig: string, signPublic: string): boolean => verifyDetached(entrySigMsg(e), sig, signPublic);

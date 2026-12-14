@@ -26,3 +26,14 @@ export async function register(app: App, role: 'patient' | 'practitioner' | 'pha
 
 export const auth = (token: string) => ({ authorization: `Bearer ${token}` });
 export type { Db };
+
+/** Seeded practitioners log in by OTP and register their device keys on first use. */
+export async function loginDoctor(app: App, phone: string, keys: IdentityKeys = generateIdentity()) {
+  const { devCode } = (await app.inject({ method: 'POST', url: '/auth/otp', payload: { phone } })).json();
+  const res = await app.inject({ method: 'POST', url: '/auth/login', payload: { phone, code: devCode } });
+  if (res.statusCode !== 200) throw new Error(`login failed ${res.statusCode} ${res.body}`);
+  const { token, userId } = res.json();
+  await app.inject({ method: 'POST', url: '/me/keys', headers: auth(token), payload: { signPublic: keys.signPublic, boxPublic: keys.boxPublic } });
+  const me = (await app.inject({ method: 'GET', url: '/me', headers: auth(token) })).json();
+  return { token, userId, practitionerId: me.practitionerId as string, keys };
+}
