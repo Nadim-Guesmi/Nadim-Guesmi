@@ -2,6 +2,26 @@ import { randomBytes, randomInt } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Db } from './db';
 import { HttpError, id, sha256, type Clock } from './util';
+import { ensureSlots } from './slots';
+
+export const SPECIALTIES = ['general_medicine', 'cardiology', 'dermatology', 'endocrinology', 'paediatrics', 'gynaecology', 'psychiatry', 'ophthalmology', 'ent', 'pulmonology'] as const;
+export const GOVERNORATES = ['Tunis', 'Ariana', 'Ben Arous', 'Manouba', 'Nabeul', 'Zaghouan', 'Bizerte', 'Béja', 'Jendouba', 'Le Kef', 'Siliana', 'Sousse', 'Monastir', 'Mahdia', 'Sfax', 'Kairouan', 'Kasserine', 'Sidi Bouzid', 'Gabès', 'Médenine', 'Tataouine', 'Gafsa', 'Tozeur', 'Kébili'] as const;
+export type Practice = { specialty: string; sector: 'public' | 'private'; governorate: string; orgName: string; feeMillimes: number; cnomNumber: string };
+
+/** Validates a doctor's practice details. Public-sector consultations carry no fee. */
+function checkPractice(p: Practice | undefined): Practice {
+  if (!p) throw new HttpError(400, 'missing_practice');
+  if (!(SPECIALTIES as readonly string[]).includes(p.specialty)) throw new HttpError(400, 'invalid_specialty');
+  if (p.sector !== 'public' && p.sector !== 'private') throw new HttpError(400, 'invalid_sector');
+  if (!(GOVERNORATES as readonly string[]).includes(p.governorate)) throw new HttpError(400, 'invalid_governorate');
+  const orgName = String(p.orgName ?? '').trim();
+  if (orgName.length < 2 || orgName.length > 120) throw new HttpError(400, 'invalid_org');
+  const cnom = String(p.cnomNumber ?? '').trim();
+  if (!/^\d{4,8}$/.test(cnom)) throw new HttpError(400, 'invalid_cnom', 'CNOM number: 4 to 8 digits');
+  const fee = p.sector === 'public' ? 0 : Math.round(Number(p.feeMillimes));
+  if (!Number.isFinite(fee) || fee < 0 || fee > 500_000 || fee % 1000 !== 0) throw new HttpError(400, 'invalid_fee');
+  return { specialty: p.specialty, sector: p.sector, governorate: p.governorate, orgName, feeMillimes: fee, cnomNumber: cnom };
+}
 
 export type Role = 'patient' | 'practitioner' | 'pharmacist';
 export type User = { userId: string; role: Role; displayName: string; patientId?: string; practitionerId?: string; pharmacyId?: string; signPublic: string; boxPublic: string };
@@ -62,25 +82,35 @@ export function authRoutes(app: FastifyInstance, db: Db, clock: Clock) {
     return { devCode: code, simulated: true };
   });
 
-  app.post<{ Body: { phone: string; code: string; role: Role; displayName: string; signPublic: string; boxPublic: string } }>('/auth/register', async (req) => {
+  app.post<{ Body: { phone: string; code: string; role: Role; displayName: string; signPublic: string; boxPublic: string; practice?: Practice } }>('/auth/register', async (req) => {
     const b = req.body ?? ({} as never);
-    await checkOtp(db, b.phone, b.code, clock());
-    if (!['patient', 'pharmacist'].includes(b.role)) throw new HttpError(400, 'role_not_self_service', 'Practitioners are onboarded after verification');
+    if (!['patient', 'pharmacist', 'practitioner'].includes(b.role)) throw new HttpError(400, 'invalid_role');
     if (!b.displayName?.trim() || !b.signPublic || !b.boxPublic) throw new HttpError(400, 'missing_fields');
+    const practice = b.role === 'practitioner' ? checkPractice(b.practice) : undefined;
+    await checkOtp(db, b.phone, b.code, clock());
     const exists = (await db.query('SELECT 1 FROM app_user WHERE phone=$1', [b.phone])).rows.length;
     if (exists) throw new HttpError(409, 'phone_registered');
     return db.tx(async (t) => {
       const userId = id('usr');
       await t.query('INSERT INTO app_user (user_id, phone, role, display_name, sign_public, box_public) VALUES ($1,$2,$3,$4,$5,$6)',
         [userId, b.phone, b.role, b.displayName.trim(), b.signPublic, b.boxPublic]);
-      let patientId: string | undefined;
+      let patientId: string | undefined, practitionerId: string | undefined;
       if (b.role === 'patient') {
         patientId = id('pat');
         await t.query('INSERT INTO patient (patient_id, user_id) VALUES ($1,$2)', [patientId, userId]);
+      } else if (practice) {
+        // CNOM verification is simulated in this build: the number's format is checked and the doctor is marked verified.
+        practitionerId = id('prc');
+        const orgId = id('org'), roleId = `rol_${practitionerId}`;
+        await t.query('INSERT INTO organization VALUES ($1,$2,$3,$4,$5)', [orgId, practice.orgName, practice.sector === 'public' ? 'service_public' : 'cabinet', practice.sector, practice.governorate]);
+        await t.query("INSERT INTO practitioner (practitioner_id, user_id, display_name, cnom_number, specialties, verification) VALUES ($1,$2,$3,$4,$5,'verified')",
+          [practitionerId, userId, b.displayName.trim(), practice.cnomNumber, [practice.specialty]]);
+        await t.query('INSERT INTO practitioner_role (role_id, practitioner_id, org_id, fee_millimes) VALUES ($1,$2,$3,$4)', [roleId, practitionerId, orgId, practice.feeMillimes]);
+        await ensureSlots(t, clock(), { roleId });
       } else {
         await t.query('INSERT INTO pharmacist (user_id, pharmacy_id) SELECT $1, pharmacy_id FROM pharmacy ORDER BY pharmacy_id LIMIT 1', [userId]);
       }
-      return { token: await newSession(t, userId, clock()), userId, patientId };
+      return { token: await newSession(t, userId, clock()), userId, patientId, practitionerId };
     });
   });
 

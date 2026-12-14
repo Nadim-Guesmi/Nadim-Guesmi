@@ -62,6 +62,17 @@ CREATE TABLE IF NOT EXISTS audit_event (
   seq BIGINT PRIMARY KEY, ts TIMESTAMPTZ NOT NULL, actor_id TEXT NOT NULL, action TEXT NOT NULL, patient_id TEXT, resource_ref TEXT,
   decision TEXT NOT NULL CHECK (decision IN ('permit','deny')), grant_id TEXT, purpose TEXT, prev_hash TEXT NOT NULL, event_hash TEXT NOT NULL);
 
+-- Teleconsultation (spec §7.3, §7.6). Signals carry WebRTC setup and sealed chat only: never clinical plaintext.
+ALTER TABLE appointment ADD COLUMN IF NOT EXISTS consult_state TEXT NOT NULL DEFAULT 'scheduled';
+ALTER TABLE appointment ADD COLUMN IF NOT EXISTS patient_joined_at TIMESTAMPTZ;
+ALTER TABLE appointment ADD COLUMN IF NOT EXISTS started_at TIMESTAMPTZ;
+ALTER TABLE appointment ADD COLUMN IF NOT EXISTS ended_at TIMESTAMPTZ;
+ALTER TABLE practitioner ADD COLUMN IF NOT EXISTS languages TEXT[] NOT NULL DEFAULT ARRAY['ar','fr'];
+CREATE TABLE IF NOT EXISTS consult_signal (
+  seq BIGSERIAL PRIMARY KEY, appointment_id TEXT NOT NULL REFERENCES appointment, from_user TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('hello','offer','answer','ice','chat','bye')), payload JSONB NOT NULL, created_at TIMESTAMPTZ NOT NULL);
+CREATE INDEX IF NOT EXISTS consult_signal_apt ON consult_signal (appointment_id, seq);
+
 CREATE OR REPLACE FUNCTION reject_mutation() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN RAISE EXCEPTION 'append-only table: % not allowed on %', TG_OP, TG_TABLE_NAME; END $$;
 DROP TRIGGER IF EXISTS audit_append_only ON audit_event;

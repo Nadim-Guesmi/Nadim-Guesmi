@@ -5,11 +5,16 @@ import { makeApp, register, auth } from './helpers';
 import { postJournal, balance, earnConsultation } from '../src/ledger';
 import { SIM_SECRETS } from '../src/payments/simulated';
 
-async function heldBooking() {
+async function heldBooking(opts: { daysAhead?: number } = {}) {
   const ctx = await makeApp({ seed: true });
   const pat = await register(ctx.app, 'patient', '+21620002001');
   const [doc] = (await ctx.app.inject({ method: 'GET', url: '/directory?specialty=cardiology&sector=private' })).json();
-  const hold = (await ctx.app.inject({ method: 'POST', url: '/bookings/hold', headers: auth(pat.token), payload: { slotId: doc.nextSlot.slotId } })).json();
+  let slotId = doc.nextSlot.slotId as string;
+  if (opts.daysAhead) {
+    const from = new Date(ctx.clock.now.getTime() + opts.daysAhead * 86_400_000).toISOString();
+    slotId = (await ctx.app.inject({ method: 'GET', url: `/practitioners/${doc.practitionerId}/slots?from=${from}` })).json()[0].slotId;
+  }
+  const hold = (await ctx.app.inject({ method: 'POST', url: '/bookings/hold', headers: auth(pat.token), payload: { slotId } })).json();
   const intent = (await ctx.app.inject({ method: 'POST', url: '/payments/intents', headers: auth(pat.token), payload: { appointmentId: hold.appointmentId, provider: 'FLOUCI' } })).json();
   return { ...ctx, pat, hold, intent, fee: doc.feeMillimes as number };
 }
@@ -130,14 +135,29 @@ describe('payments', () => {
       expect(await status(c)).toBe('confirmed');
     });
 
-    it('a confirmed paid booking cannot be cancelled without a refund flow', async () => {
+    it('a paid booking cancelled less than 24 h ahead keeps the fee', async () => {
       const c = await heldBooking();
       c.app.payProviders.FLOUCI.approve(c.intent.providerRef);
       await verify(c);
       const r = await c.app.inject({ method: 'POST', url: `/bookings/${c.hold.appointmentId}/cancel`, headers: auth(c.pat.token) });
       expect(r.statusCode).toBe(409);
-      expect(r.json().error).toBe('refund_required');
+      expect(r.json().error).toBe('too_late_to_refund');
       expect(await status(c)).toBe('confirmed');
+    });
+
+    it('a paid booking cancelled 24 h or more ahead is refunded in full and the slot reopens', async () => {
+      const c = await heldBooking({ daysAhead: 3 });
+      c.app.payProviders.FLOUCI.approve(c.intent.providerRef);
+      await verify(c);
+      const r = await c.app.inject({ method: 'POST', url: `/bookings/${c.hold.appointmentId}/cancel`, headers: auth(c.pat.token) });
+      expect(r.json()).toEqual({ status: 'cancelled', refundedMillimes: c.fee });
+      expect(await status(c)).toBe('cancelled');
+      expect(c.app.payProviders.FLOUCI.refunds.size).toBe(1);
+      expect(await balance(c.db, `patient_prepaid:${c.pat.patientId}`)).toBe(0);
+      expect(await balance(c.db, `refunds_payable:${c.pat.patientId}`)).toBe(-c.fee);
+      const again = await c.app.inject({ method: 'POST', url: `/bookings/${c.hold.appointmentId}/cancel`, headers: auth(c.pat.token) });
+      expect(again.json().status).toBe('cancelled');
+      expect(c.app.payProviders.FLOUCI.refunds.size).toBe(1);
     });
   });
 });

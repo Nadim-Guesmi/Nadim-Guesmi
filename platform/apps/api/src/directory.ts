@@ -1,6 +1,7 @@
 import type { Db } from './db';
 import { registerModule } from './server';
 import type { Clock } from './util';
+import { ensureSlots } from './slots';
 
 export type DirectoryEntry = {
   practitionerId: string; displayName: string; specialties: string[]; orgName: string; sector: 'public' | 'private';
@@ -31,13 +32,16 @@ export async function searchDirectory(db: Db, now: Date, f: { specialty?: string
 }
 
 registerModule((app, db, clock: Clock) => {
-  app.get<{ Querystring: { specialty?: string; governorate?: string; sector?: string; q?: string } }>('/directory', async (req) =>
-    searchDirectory(db, clock(), req.query ?? {}));
+  app.get<{ Querystring: { specialty?: string; governorate?: string; sector?: string; q?: string } }>('/directory', async (req) => {
+    await ensureSlots(db, clock());
+    return searchDirectory(db, clock(), req.query ?? {});
+  });
 
   app.get<{ Params: { id: string }; Querystring: { from?: string; to?: string } }>('/practitioners/:id/slots', async (req) => {
     const from = req.query.from ? new Date(req.query.from) : clock();
     const to = req.query.to ? new Date(req.query.to) : new Date(from.getTime() + 7 * 86_400_000);
     const now = clock();
+    await ensureSlots(db, now);
     const { rows } = await db.query<{ slot_id: string; starts_at: string; minutes: number }>(
       `SELECT s.slot_id, s.starts_at, s.minutes FROM slot s JOIN practitioner_role r ON r.role_id=s.role_id
        WHERE r.practitioner_id=$1 AND s.starts_at >= $2 AND s.starts_at < $3 AND s.starts_at > $4

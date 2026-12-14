@@ -8,18 +8,24 @@ export const HOLD_MS = 10 * 60_000;
 export type Appointment = {
   appointmentId: string; slotId: string; patientId: string; practitionerId: string; practitionerName: string;
   feeMillimes: number; status: 'held' | 'confirmed' | 'cancelled' | 'expired'; holdExpiresAt: string | null; startsAt: string;
+  minutes: number; consultState: ConsultState; orgName: string; specialties: string[];
 };
+export type ConsultState = 'scheduled' | 'waiting' | 'in_call' | 'ended';
+/** A paid consultation can be cancelled with a full refund until 24 hours before it starts. */
+export const FREE_CANCEL_MS = 24 * 3600_000;
 
 export async function getAppointment(db: Db, appointmentId: string): Promise<Appointment | undefined> {
   const r = (await db.query<Record<string, unknown>>(
-    `SELECT a.*, s.starts_at, p.display_name FROM appointment a JOIN slot s ON s.slot_id=a.slot_id
-     JOIN practitioner p ON p.practitioner_id=a.practitioner_id WHERE a.appointment_id=$1`, [appointmentId])).rows[0];
+    `SELECT a.*, s.starts_at, s.minutes, p.display_name, p.specialties, o.name AS org_name FROM appointment a JOIN slot s ON s.slot_id=a.slot_id
+     JOIN practitioner p ON p.practitioner_id=a.practitioner_id JOIN practitioner_role r ON r.role_id=s.role_id
+     JOIN organization o ON o.org_id=r.org_id WHERE a.appointment_id=$1`, [appointmentId])).rows[0];
   if (!r) return undefined;
   return {
     appointmentId: r.appointment_id as string, slotId: r.slot_id as string, patientId: r.patient_id as string,
     practitionerId: r.practitioner_id as string, practitionerName: r.display_name as string, feeMillimes: Number(r.fee_millimes),
     status: r.status as Appointment['status'], holdExpiresAt: r.hold_expires_at ? new Date(r.hold_expires_at as string).toISOString() : null,
-    startsAt: new Date(r.starts_at as string).toISOString(),
+    startsAt: new Date(r.starts_at as string).toISOString(), minutes: Number(r.minutes),
+    consultState: (r.consult_state as ConsultState) ?? 'scheduled', orgName: r.org_name as string, specialties: r.specialties as string[],
   };
 }
 
@@ -94,8 +100,14 @@ registerModule((app, db, clock: Clock) => {
     const u = requireUser(req, 'patient');
     const a = await getAppointment(db, req.params.id);
     if (!a || a.patientId !== u.patientId) throw new HttpError(404, 'not_found');
-    // A paid, confirmed consultation is cancelled through the refund flow (spec §8.7), not here.
-    if (a.status === 'confirmed' && a.feeMillimes > 0) throw new HttpError(409, 'refund_required');
+    if (a.status === 'cancelled' || a.status === 'expired') return { status: a.status };
+    if (a.consultState !== 'scheduled') throw new HttpError(409, 'consult_started');
+    if (a.status === 'confirmed' && a.feeMillimes > 0) {
+      // Paid: full refund until 24 h before (spec §8.7). Later, the fee is kept and the patient is told why.
+      if (new Date(a.startsAt).getTime() - clock().getTime() < FREE_CANCEL_MS) throw new HttpError(409, 'too_late_to_refund');
+      await app.cancelPaidBooking(a.appointmentId);
+      return { status: 'cancelled', refundedMillimes: a.feeMillimes };
+    }
     await db.tx(async (t) => {
       await t.query("UPDATE appointment SET status='cancelled' WHERE appointment_id=$1", [a.appointmentId]);
       await t.query("UPDATE slot SET status='open', held_by=NULL, hold_expires_at=NULL WHERE slot_id=$1 AND held_by=$2", [a.slotId, a.appointmentId]);

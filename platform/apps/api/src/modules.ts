@@ -5,3 +5,4 @@ import './payments/orchestrator';
 import './consent';
 import './records';
 import './prescriptions';
+import './consult';

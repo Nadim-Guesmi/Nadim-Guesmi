@@ -8,7 +8,11 @@ import type { ProviderId } from './provider';
 import { SimulatedD17Provider, SimulatedFlouciProvider, type SimulatedProvider } from './simulated';
 
 declare module 'fastify' {
-  interface FastifyInstance { payProviders: Record<ProviderId, SimulatedProvider> }
+  interface FastifyInstance {
+    payProviders: Record<ProviderId, SimulatedProvider>;
+    /** Cancels a paid, confirmed booking and refunds it in full (spec §8.7: patient cancels ≥ 24 h before). */
+    cancelPaidBooking(appointmentId: string): Promise<void>;
+  }
 }
 
 type Intent = { intent_id: string; appointment_id: string; provider: ProviderId; provider_ref: string; amount_millimes: number; status: string; patient_id: string };
@@ -53,6 +57,24 @@ registerModule((app, db, clock: Clock) => {
       return 'refunded';
     });
   }
+
+  app.decorate('cancelPaidBooking', async (appointmentId: string) => {
+    await db.tx(async (t) => {
+      const intent = (await t.query<Intent>(
+        `SELECT i.*, a.patient_id FROM payment_intent i JOIN appointment a ON a.appointment_id=i.appointment_id
+         WHERE i.appointment_id=$1 AND i.status='succeeded' FOR UPDATE OF i`, [appointmentId])).rows[0];
+      if (intent) {
+        await providers[intent.provider].refund(intent.provider_ref, intent.amount_millimes, `cancel:${intent.intent_id}`);
+        await postJournal(t, { ref: `cancel:${intent.intent_id}`, lines: [
+          { account: `patient_prepaid:${intent.patient_id}`, debit: intent.amount_millimes },
+          { account: `refunds_payable:${intent.patient_id}`, credit: intent.amount_millimes },
+        ] });
+        await t.query("UPDATE payment_intent SET status='refunded' WHERE intent_id=$1", [intent.intent_id]);
+      }
+      await t.query("UPDATE appointment SET status='cancelled' WHERE appointment_id=$1", [appointmentId]);
+      await t.query("UPDATE slot SET status='open', held_by=NULL, hold_expires_at=NULL WHERE held_by=$1", [appointmentId]);
+    });
+  });
 
   app.post<{ Body: { appointmentId: string; provider: ProviderId } }>('/payments/intents', async (req) => {
     const u = requireUser(req, 'patient');
