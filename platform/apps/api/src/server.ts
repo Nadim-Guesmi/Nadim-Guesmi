@@ -12,7 +12,7 @@ export const registerModule = (m: Module) => { modules.push(m); };
 
 export async function buildServer({ db, clock = () => new Date(), seed = false, webOrigin }: ServerOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger: false, bodyLimit: 2 * 1024 * 1024 });
-  await app.register(cors, { origin: webOrigin ?? true });
+  await app.register(cors, { origin: webOrigin ?? true, methods: ['GET', 'HEAD', 'POST', 'PUT', 'DELETE'] });
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof HttpError) return reply.status(err.status).send({ error: err.code, message: err.message });
     const status = (err as { statusCode?: number }).statusCode;

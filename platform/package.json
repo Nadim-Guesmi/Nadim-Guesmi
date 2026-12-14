@@ -1,10 +1,17 @@
 {
   "name": "edoctour-platform",
   "private": true,
-  "workspaces": ["packages/*", "apps/*"],
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -b packages/crypto apps/api"
+    "typecheck": "tsc -b packages/crypto apps/api && tsc -p apps/web --noEmit",
+    "dev:e2e": "node scripts/dev-e2e.mjs",
+    "dev": "node scripts/dev-e2e.mjs --dev",
+    "build": "npm -w @edoctour/web run build",
+    "e2e": "npm run build && node --test apps/web/e2e/journey.spec.mjs"
   },
   "devDependencies": {
     "typescript": "5.7.3",

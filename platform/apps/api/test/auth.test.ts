@@ -30,3 +30,12 @@ describe('auth', () => {
     expect((await app.inject({ method: 'GET', url: '/me' })).statusCode).toBe(401);
   });
 });
+
+describe('cors', () => {
+  it('preflight allows the methods the web app uses (PUT for key backups)', async () => {
+    const { makeApp } = await import('./helpers');
+    const { app } = await makeApp();
+    const r = await app.inject({ method: 'OPTIONS', url: '/patients/p/keys/envelopes', headers: { origin: 'http://localhost:3100', 'access-control-request-method': 'PUT' } });
+    expect(String(r.headers['access-control-allow-methods'])).toContain('PUT');
+  });
+});
